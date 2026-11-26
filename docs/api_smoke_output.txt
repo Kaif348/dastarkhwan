@@ -5,13 +5,16 @@ PASS  200 POST   /api/auth/login                           login customer@demo.t
 PASS  200 POST   /api/auth/login                           login owner@demo.test
 PASS  200 POST   /api/auth/login                           login rider@demo.test
 PASS  200 POST   /api/auth/login                           login admin@demo.test
-PASS  200 GET    /api/me                                   me (customer)  -> Shane Gomez / customer
+PASS  200 GET    /api/me                                   me (customer)  -> Rabia Akhtar / customer
 PASS  401 GET    /api/me                                   me without token -> 401  -> Login required
 PASS  401 GET    /api/me                                   me with bad token -> 401  -> Invalid or expired token
 PASS  201 POST   /api/auth/register                        register new customer  -> user 8009, customer 8009
 PASS  409 POST   /api/auth/register                        register same email -> 409  -> Email is already registered
 PASS  400 POST   /api/auth/register                        register unknown area -> 400  -> area must be one of: Blue Area, E-11, F-7, F-10, G-9, G-11, I-8, Saddar (Rawalpindi)
 PASS  400 POST   /api/auth/register                        register outside Islamabad/Rawalpindi -> 400  -> Address is outside the delivery area (Islamabad / Rawalpindi)
+PASS  400 POST   /api/auth/register                        register non-Pakistani phone -> 400  -> Phone must be a Pakistani mobile number like 0321-4567890
+PASS  201 POST   /api/auth/register                        register phone without dash is normalised  -> customer 8011
+PASS  check                                                phone stored as 03XX-XXXXXXX  -> 0345-0000095
 PASS  400 POST   /api/auth/register                        register missing fields -> 400  -> Missing field(s): full_name, phone, password, address
 
 === browsing (public) ===
@@ -19,14 +22,14 @@ PASS  200 GET    /api/me                                   owner me
 PASS  200 GET    /api/restaurants/filters                  restaurant filters  -> 8 areas (Blue Area, E-11, F-7, F-10, G-9, G-11, I-8, Saddar (Rawalpindi)), 11 cuisines
 PASS  check                                                exactly the 8 real areas
 PASS  400 GET    /api/restaurants?area=Old%20Town          filter by unknown area -> 400  -> Unknown area 'Old Town'
-PASS  200 GET    /api/restaurants                          list restaurants  -> 100 restaurants, first: Ware's Dhaba
+PASS  200 GET    /api/restaurants                          list restaurants  -> 100 restaurants, first: Mughal's Dhaba
 PASS  200 GET    /api/restaurants?area=Blue%20Area&cuisine=Pizza filter by area + cuisine  -> 2 rows
 PASS  check                                                filter really applied  -> Blue Area / Pizza
-PASS  200 GET    /api/restaurants?cuisine=Fast%20Food      filter by secondary cuisine (M:N)  -> 53 rows, e.g. Moran's Burger Co.: Burgers, Fast Food
+PASS  200 GET    /api/restaurants?cuisine=Fast%20Food      filter by secondary cuisine (M:N)  -> 53 rows, e.g. Hussain's Burger Co.: Burgers, Fast Food
 PASS  check                                                secondary cuisine found via restaurant_cuisine
 PASS  200 GET    /api/menu-categories                      menu categories (lookup table)  -> main=Mains, side=Sides, drink=Drinks, dessert=Desserts
-PASS  200 GET    /api/restaurants/22                       restaurant detail + menu  -> Mccarty's Tandoor: 13 items, open=true
-PASS  200 GET    /api/restaurants?search=Mccarty           search by name ("Mccarty")  -> Mccarty's Tandoor
+PASS  200 GET    /api/restaurants/22                       restaurant detail + menu  -> Hussain's Tandoor: 13 items, open=true
+PASS  200 GET    /api/restaurants?search=Hussain           search by name ("Hussain")  -> Hussain's Burger Co.; Hussain's Tandoor; Hussain's Grill; Hussain's Shawarma Spot; Hussain's Coffee House
 PASS  check                                                search results contain the term
 PASS  404 GET    /api/restaurants/999999                   unknown restaurant -> 404  -> Restaurant not found
 PASS  400 GET    /api/restaurants/abc                      bad id -> 400  -> Invalid id
@@ -97,11 +100,11 @@ PASS  403 GET    /api/admin/kpis                           admin endpoint as own
 PASS  200 GET    /api/admin/kpis                           kpis (v_kpi_summary)  -> revenue 2357423.52, orders 100001, AOV 25.03, cancel 5.81%, 33.5 min
 PASS  200 GET    /api/admin/sales-daily?days=14            sales-daily (v_daily_sales)  -> 14 days, last 2026-11-26
 PASS  200 GET    /api/admin/orders-hourly                  orders-hourly (v_hourly_orders)  -> 24 hours
-PASS  200 GET    /api/admin/top-restaurants?limit=3        top-restaurants (v_restaurant_performance)  -> Ware's Dhaba #1 in F-7; Moran's Burger Co. #1 in G-11; Fischer's Grill #1 in G-9
+PASS  200 GET    /api/admin/top-restaurants?limit=3        top-restaurants (v_restaurant_performance)  -> Mughal's Dhaba #1 in F-7; Hussain's Burger Co. #1 in G-11; Hussain's Grill #1 in G-9
 PASS  200 GET    /api/admin/top-items?limit=3              top-items (v_top_items)  -> Garlic Naan, Plain Naan, Fries
 PASS  200 GET    /api/admin/delivery-accuracy?days=7       delivery-accuracy (v_delivery_accuracy)  -> 7 days, overall MAE model 4.45
 PASS  200 GET    /api/admin/promos                         list promos  -> 26 promos
-PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE73765 id 30
+PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE85633 id 30
 PASS  400 POST   /api/admin/promos                         bad promo (percent > 100) -> 400 (CHECK)  -> Invalid value: Check constraint 'chk_promotions_percent' is violated.
 PASS  200 PUT    /api/admin/promos/30                      update promo  -> value 20, active false
 PASS  204 DELETE /api/admin/promos/30                      delete promo
@@ -111,4 +114,4 @@ PASS  409 DELETE /api/admin/promos/1                       delete used promo -> 
 PASS  404 GET    /api/nope                                 unknown route -> 404  -> Not found
 PASS  200 GET    /api/me                                   admin token works for /me  -> admin
 
-93/93 passed, 0 failed
+96/96 passed, 0 failed

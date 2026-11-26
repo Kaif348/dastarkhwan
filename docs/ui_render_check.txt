@@ -1,25 +1,25 @@
 PASS  guest  /restaurants                    
-      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Ware's Dhaba South Asian · F-7 Open ★ 3.93 (3645) ~15 min prep min 5.00 Moran's Burger Co. Burgers, Fast Food · G
+      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Mughal's Dhaba South Asian · F-7 Open ★ 3.93 (3645) ~15 min prep min 5.00 Hussain's Burger Co. Burgers, Fast Food
 PASS  guest  /login                          
       text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  guest  /owner -> login redirect        
       text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  cust   /restaurants/:id (cart+ETA)     
-      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Mccarty's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1658 reviews) Minimum order 8.00 Delivery ~47 min (ML model, 7.74 km) Mains Chicke
+      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Hussain's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1658 reviews) Minimum order 8.00 Delivery ~47 min (ML model, 7.74 km) Mains Chicke
 PASS  cust   /checkout                       
-      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Chicken Biryani 7.80 1 × Daal Makhani 6.30 Deliver to Home: 041 Crystal Rapid Apt. 066, G-11 Deliver to Promo code Promo code Apply
+      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Chicken Biryani 7.80 1 × Daal Makhani 6.30 Deliver to Home: 55744 Rogers Manor, G-11 Deliver to Promo code Promo code Apply Payment
 PASS  cust   /orders                         
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100013 2026-11-26 14:39 Mccarty's Tandoor Delivered 21.30 0 min Track 99912 2026-11-24 20:46 Mcm
+      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100013 2026-11-26 14:59 Hussain's Tandoor Delivered 21.30 0 min Track 99912 2026-11-24 20:46 Zai
 PASS  cust   /orders/:id (tracking)          
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100013 Delivered Placed 14:39 Accepted 14:39 Preparing 14:39 Ready 14:39 Picked up 14:39 Delivered 14:39 Restaurant: Mccarty's Tandoor Rider:
+      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100013 Delivered Placed 14:59 Accepted 14:59 Preparing 14:59 Ready 14:59 Picked up 14:59 Delivered 14:59 Restaurant: Hussain's Tandoor Rider:
 PASS  cust   /owner -> own home              
-      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Ware's Dhaba South Asian · F-7 Open ★ 3.93 (3645) ~15 min prep min 5.00 Mo
+      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Mughal's Dhaba South Asian · F-7 Open ★ 3.93 (3645) ~15 min prep min 5.00 
 PASS  owner  /owner                          
       text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Incoming orders Show finished No active orders right now. This page refreshes every 5 seconds. # Placed Customer Items Total Status Rider Actions
 PASS  owner  /owner/menu                     
       text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Menu New item name * New item name * Category Mains Category Price * Price * Add item Name Category Price Available Chicken Biryani main ​ Delete Chicken Tikka main ​ De
 PASS  rider  /rider                          
-      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Megan Moses · available No active jobs. New jobs appear here automatically. Recent #100013 Mccarty's Tandoor 2026-11-26 14:39 Delivered #99952 Cook's Pizzeria 2026-1
+      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Waleed Aslam · available No active jobs. New jobs appear here automatically. Recent #100013 Hussain's Tandoor 2026-11-26 14:59 Delivered #99952 Durrani's Pizzeria 20
 PASS  admin  /admin                          
       text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) 2357444.82 all time Orders 100,001 94,194 delivered Avg order value 25.03 Cancellation rate 5.81% Avg de
 PASS  admin  /admin/promos                   

@@ -17,6 +17,10 @@ router.post('/auth/register', async (req, res) => {
   requireFields(b.address, ['line1', 'area']);
   if (!isArea(b.address.area)) throw new HttpError(400, `area must be one of: ${AREA_NAMES.join(', ')}`);
   if (String(b.password).length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+  // Pakistani mobile number, stored as 03XX-XXXXXXX (the schema CHECK uses the same
+  // pattern). "03214567890" without the dash is accepted and normalised.
+  const phone = String(b.phone).trim().replace(/^(03\d{2})(\d{7})$/, '$1-$2');
+  if (!/^03\d{2}-\d{7}$/.test(phone)) throw new HttpError(400, 'Phone must be a Pakistani mobile number like 0321-4567890');
   const email = String(b.email).trim().toLowerCase();
 
   const [exists] = await query('SELECT 1 AS x FROM users WHERE email = ?', [email]);
@@ -30,7 +34,7 @@ router.post('/auth/register', async (req, res) => {
     try {
       const [u] = await conn.query(
         `INSERT INTO users (full_name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, 'customer')`,
-        [b.full_name, email, b.phone, hash]
+        [b.full_name, email, phone, hash]
       );
       // No map in this project: if lat/lng are not given, use the area's real
       // centre from data/areas.json. Given coordinates must be inside the service box.

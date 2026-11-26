@@ -72,7 +72,7 @@ CREATE TEMPORARY TABLE tst_results (
   n INT AUTO_INCREMENT PRIMARY KEY, test_name VARCHAR(80), expected VARCHAR(200),
   actual VARCHAR(200), result CHAR(4));
 
-INSERT INTO users (full_name, email, phone, role) VALUES ('TST Customer', 'trg.customer@tests.invalid', '+1-555-000-0002', 'customer');
+INSERT INTO users (full_name, email, phone, role) VALUES ('TST Customer', 'trg.customer@tests.invalid', '0300-0000002', 'customer');
 SET @c = LAST_INSERT_ID();
 INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '2 Test Street', 'Test Area', 31.950000, 74.750000, TRUE);
@@ -84,7 +84,7 @@ INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TS
 SET @cart = JSON_ARRAY(JSON_OBJECT('item_id', LAST_INSERT_ID()));
 -- Rider standing exactly at the restaurant -> distance 0 -> picked first.
 INSERT INTO riders (full_name, phone, vehicle, status, lat, lng)
-VALUES ('TST Rider', '+1-555-000-0003', 'scooter', 'available', 31.955000, 74.755000);
+VALUES ('TST Rider', '0300-0000003', 'scooter', 'available', 31.955000, 74.755000);
 SET @rider = LAST_INSERT_ID();
 
 -- ================================================================ ORDER 1: happy path
@@ -201,6 +201,11 @@ CALL tst_expect('X6 cancelled is final (cancelled -> accepted)',
   'UPDATE orders SET status = ''accepted'' WHERE order_id = @o3', 'Illegal status change: cancelled -> accepted');
 CALL tst_expect('X7 old value ''confirmed'' is not in the ENUM any more',
   'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o3', '[1265]');
+-- Phone numbers must be Pakistani mobiles 03XX-XXXXXXX (CHECK, error 3819)
+CALL tst_expect('X8 rider phone in another format is rejected (CHECK)',
+  'INSERT INTO riders (full_name, phone, lat, lng) VALUES (''TST Bad Phone'', ''+1-555-000-0004'', 31.95, 74.75)', '[3819]');
+CALL tst_expect('X9 customer phone without the dash is rejected (CHECK)',
+  'UPDATE users SET phone = ''03001234567'' WHERE user_id = @c', '[3819]');
 
 -- ---------------------------------------------------------------- report
 SELECT n, result, test_name, expected, actual FROM tst_results ORDER BY n;

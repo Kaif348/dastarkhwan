@@ -72,7 +72,7 @@ CREATE TEMPORARY TABLE tst_results (
   n INT AUTO_INCREMENT PRIMARY KEY, test_name VARCHAR(80), expected VARCHAR(200),
   actual VARCHAR(200), result CHAR(4));
 
-INSERT INTO users (full_name, email, phone, role) VALUES ('TST Customer', 'po.customer@tests.invalid', '+1-555-000-0001', 'customer');
+INSERT INTO users (full_name, email, phone, role) VALUES ('TST Customer', 'po.customer@tests.invalid', '0300-0000001', 'customer');
 SET @c = LAST_INSERT_ID();
 INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '1 Test Street', 'Test Area', 31.900000, 74.700000, TRUE);

@@ -37,6 +37,8 @@ from pathlib import Path
 import pymysql
 from faker import Faker
 
+import pakistani_names as pk   # data/pakistani_names.py: names + 03XX mobiles
+
 SEED = 42
 ROOT = Path(__file__).resolve().parent.parent
 CNF_PATH = ROOT / "db" / "local.cnf"
@@ -208,7 +210,11 @@ def estimated_minutes(km: float) -> int:           # must match place_order
 # --------------------------------------------------------------------------- generate
 def generate(n_orders: int):
     rng = random.Random(SEED)
-    fake = Faker("en_US")
+    # Names and phone numbers come from their OWN random stream (also derived from
+    # seed 42). Drawing them never consumes numbers from `rng`, so orders, timings,
+    # baskets and coordinates are exactly the same as before the names changed.
+    people_rng = random.Random(f"{SEED}-people")
+    fake = Faker("en_US")          # only for invented street lines now
     Faker.seed(SEED)
 
     def point_in(area):
@@ -228,9 +234,9 @@ def generate(n_orders: int):
     cust_weight = []
     aid = 0
     for cid in range(1, N_CUSTOMERS + 1):
-        first, last = fake.first_name(), fake.last_name()
+        first, last = pk.person(people_rng)
         customers.append((cid, f"{first} {last}", f"{first.lower()}.{last.lower()}{cid}@example.com",
-                          fake.numerify("+1-555-###-####"), "customer", before_start()))
+                          pk.mobile(people_rng), "customer", before_start()))
         cust_weight.append(rng.lognormvariate(0, 1.0))         # a few heavy users
         home = rng.choice(AREAS)
         n_addr = rng.choices([1, 2, 3], [0.6, 0.3, 0.1])[0]
@@ -246,6 +252,7 @@ def generate(n_orders: int):
 
     # ---- restaurants + menus
     restaurants, menu_items, restaurant_cuisine = [], [], []
+    used_names = set()
     cuisine_ids = {name: i for i, name in enumerate(
         list(CUISINES) + sorted(set(EXTRA_CUISINE.values()) - set(CUISINES)), start=1)}
     rest_info = {}           # rid -> dict(lat, lng, opens, closes, min_cents, menu)
@@ -273,7 +280,11 @@ def generate(n_orders: int):
                 opens, closes = 11 * 60, 23 * 60
         min_cents = rng.choice([0, 500, 800, 1000, 1200])
         suffix = rng.choice(tpl['suffixes'])
-        restaurants.append((rid, f"{fake.last_name()}'s {suffix}", area,
+        name = f"{pk.surname(people_rng)}'s {suffix}"
+        while name in used_names:                 # 50 surnames: avoid two "Khan's Tandoor"
+            name = f"{pk.surname(people_rng)}'s {suffix}"
+        used_names.add(name)
+        restaurants.append((rid, name, area,
                             lat, lng, hm(opens), hm(closes), money(min_cents),
                             True, before_start()))
         restaurant_cuisine.append((rid, cuisine_ids[cuisine], True))            # primary
@@ -310,7 +321,8 @@ def generate(n_orders: int):
     riders, rider_w = [], []
     for rid in range(1, N_RIDERS + 1):
         lat, lng = point_in(rng.choice(AREAS))
-        riders.append([rid, fake.name(), fake.numerify("+1-555-###-####"),
+        first, last = pk.person(people_rng, "m")          # riders: male names (realistic for PK)
+        riders.append([rid, f"{first} {last}", pk.mobile(people_rng),
                        rng.choices(["bike", "scooter", "car"], [0.25, 0.6, 0.15])[0],
                        "available" if rng.random() < 0.85 else "offline", lat, lng, before_start()])
         rider_w.append(rng.lognormvariate(0, 0.5))

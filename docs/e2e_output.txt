@@ -14,7 +14,7 @@ PASS  200 PATCH  /api/owner/orders/100013/status           4. owner: ready
 PASS  200 GET    /api/rider/jobs                              rider sees the job  -> 1 active, rider busy
 PASS  check                                                   job is in rider list
 PASS  200 PATCH  /api/rider/orders/100013/status           5. rider: picked_up
-PASS  200 PATCH  /api/rider/orders/100013/status           6. rider: delivered  -> delivered_at 2026-11-26 14:39:34, actual 0 min, payment paid
+PASS  200 PATCH  /api/rider/orders/100013/status           6. rider: delivered  -> delivered_at 2026-11-26 14:59:47, actual 0 min, payment paid
 PASS  check                                                   trigger set delivered_at + actual_minutes
 PASS  check                                                   cash payment settled
 PASS  200 GET    /api/rider/jobs                              rider after delivery  -> rider available

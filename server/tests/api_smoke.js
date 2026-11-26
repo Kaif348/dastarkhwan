@@ -26,17 +26,24 @@ async function main() {
 
   const email = `smoke${Date.now()}@tests.invalid`;
   const reg = await call('register new customer', 'POST', '/api/auth/register', {
-    body: { full_name: 'Smoke Tester', email, phone: '+1-555-000-0099', password: 'secret1', address: { line1: '9 Smoke Rd', area: 'F-7' } },
+    body: { full_name: 'Smoke Tester', email, phone: '0321-0000099', password: 'secret1', address: { line1: '9 Smoke Rd', area: 'F-7' } },
     expect: 201, note: (d) => `user ${d.user.user_id}, customer ${d.user.customer_id}`,
   });
   created.customers.push(reg.data?.user?.customer_id);
   const other = reg.data?.token;
   await call('register same email -> 409', 'POST', '/api/auth/register', {
-    body: { full_name: 'X', email, phone: '1', password: 'secret1', address: { line1: 'x', area: 'F-7' } }, expect: 409 });
+    body: { full_name: 'X', email, phone: '0321-0000098', password: 'secret1', address: { line1: 'x', area: 'F-7' } }, expect: 409 });
   await call('register unknown area -> 400', 'POST', '/api/auth/register', {
-    body: { full_name: 'X', email: `x${email}`, phone: '1', password: 'secret1', address: { line1: 'x', area: 'Old Town' } }, expect: 400 });
+    body: { full_name: 'X', email: `x${email}`, phone: '0321-0000097', password: 'secret1', address: { line1: 'x', area: 'Old Town' } }, expect: 400 });
   await call('register outside Islamabad/Rawalpindi -> 400', 'POST', '/api/auth/register', {
-    body: { full_name: 'X', email: `y${email}`, phone: '1', password: 'secret1', address: { line1: 'x', area: 'F-7', lat: 31.5, lng: 74.3 } }, expect: 400 });
+    body: { full_name: 'X', email: `y${email}`, phone: '0321-0000096', password: 'secret1', address: { line1: 'x', area: 'F-7', lat: 31.5, lng: 74.3 } }, expect: 400 });
+  await call('register non-Pakistani phone -> 400', 'POST', '/api/auth/register', {
+    body: { full_name: 'X', email: `z${email}`, phone: '+1-555-000-0099', password: 'secret1', address: { line1: 'x', area: 'F-7' } }, expect: 400 });
+  await call('register phone without dash is normalised', 'POST', '/api/auth/register', {
+    body: { full_name: 'Smoke Two', email: `w${email}`, phone: '03450000095', password: 'secret1', address: { line1: 'x', area: 'G-9' } },
+    expect: 201, note: (d) => `customer ${d.user.customer_id}` }).then((r) => created.customers.push(r.data?.user?.customer_id));
+  const [stored] = await query('SELECT phone FROM users WHERE email = ?', [`w${email}`]);
+  check('phone stored as 03XX-XXXXXXX', stored?.phone === '0345-0000095', stored?.phone);
   await call('register missing fields -> 400', 'POST', '/api/auth/register', { body: { email: 'a@b.c' }, expect: 400 });
 
   console.log('\n=== browsing (public) ===');

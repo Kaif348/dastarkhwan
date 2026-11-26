@@ -6,8 +6,8 @@ Imagine recording every order line in one spreadsheet:
 
 | order_id | placed_at | customer_name | customer_email | customer_phone | address | restaurant_name | restaurant_area | cuisines | opens_at | item_name | item_category | item_price | qty | rider_name | promo_code | discount | status | rating |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 501 | 2026-11-20 19:04 | Shane Gomez | shane@… | +1-555-… | 12 Elm St, Blue Area | Mccarty's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Mutton Karahi | Mains | 12.65 | 2 | Megan Moses | WELCOME10 | 2.86 | delivered | 5 |
-| 501 | 2026-11-20 19:04 | Shane Gomez | shane@… | +1-555-… | 12 Elm St, Blue Area | Mccarty's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Garlic Naan | Sides | 1.65 | 2 | Megan Moses | WELCOME10 | 2.86 | delivered | 5 |
+| 501 | 2026-11-20 19:04 | Rabia Akhtar | rabia@… | 0321-… | House 12, Street 4, Blue Area | Hussain's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Mutton Karahi | Mains | 12.65 | 2 | Waleed Aslam | WELCOME10 | 2.86 | delivered | 5 |
+| 501 | 2026-11-20 19:04 | Rabia Akhtar | rabia@… | 0321-… | House 12, Street 4, Blue Area | Hussain's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Garlic Naan | Sides | 1.65 | 2 | Waleed Aslam | WELCOME10 | 2.86 | delivered | 5 |
 
 This works, but it has three kinds of **anomalies**:
 - **Update anomaly:** a customer changes their phone number, and it must be changed on

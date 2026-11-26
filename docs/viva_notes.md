@@ -91,7 +91,7 @@ single-column FK index, because the composite's leftmost column can enforce the 
 
 ## S2 — Seeded data generator (`data/generate_data.py`) and realism checks
 
-**What:** A Python script (PyMySQL + Faker, `seed=42`) that fills every table:
+**What:** A Python script (PyMySQL, `seed=42`; Pakistani names/mobiles from `data/pakistani_names.py`, street lines from Faker) that fills every table:
 8,000 customers, 12,016 addresses, 200 restaurants, 2,577 menu items, 350 riders,
 26 promotions, 100,000 orders, 276,606 order items, 485,622 status-history rows,
 100,000 payments and 34,221 reviews. `data/realism_checks.sql` proves each
@@ -583,7 +583,7 @@ pairs exist; this slice *learns* them back from the data.
 5. `DELETE` + `INSERT` into `item_association` in **one transaction**, so the API never
    sees a half-written table.
 
-**The three measures (example: Mutton Karahi ⇒ Garlic Naan at Mccarty's Tandoor):**
+**The three measures (example: Mutton Karahi ⇒ Garlic Naan at Hussain's Tandoor):**
 - **support** = share of baskets containing both items = **0.17**.
 - **confidence** = P(Garlic Naan | Mutton Karahi) = **0.64**: 64% of carts with a Mutton Karahi also have Garlic Naan.
 - **lift** = confidence / P(Garlic Naan) = **2.03**: Garlic Naan is about twice as likely when there's a
@@ -962,7 +962,7 @@ regenerating is cheap and reproducible, and keeps every derived number consisten
   `orders.customer_id` and `addresses.customer_id` reference `users(user_id)`.
 - **`cuisine`** (lookup) + **`restaurant_cuisine`** (M:N, composite PK
   `(restaurant_id, cuisine_id)`, `is_primary`). This replaces `restaurants.cuisine`.
-  Example: Mccarty's Tandoor = South Asian (primary) + BBQ.
+  Example: Hussain's Tandoor (called Mccarty's Tandoor before D31) = South Asian (primary) + BBQ.
 - **`menu_category`** (lookup: main/side/drink/dessert with label and sort order).
   `menu_items.category_id` is an FK to it and replaces the old ENUM.
 - **`promo_redemption`** (`order_id` UNIQUE), written by `place_order` in the order's
@@ -1026,3 +1026,44 @@ the one promo row `FOR UPDATE` and compares `times_used < usage_limit`. That's c
 the lock serializes two customers racing for the last use. `place_order` inserts the
 redemption and increments the counter in the same transaction, so they can't drift. The
 realism check proves it: `bad_times_used = 0`.
+
+---
+
+## Change 2026-11-26: Pakistani names and mobile numbers (D31)
+
+**What:** customers, riders and restaurants now have Pakistani names (Rabia Akhtar, Waleed
+Aslam, Hussain's Tandoor). Every phone number is a mobile in the format `03XX-XXXXXXX`
+(e.g. `0332-8444066`).
+
+**Why:** the data is set in Islamabad/Rawalpindi (D29). US names and `+1-555` numbers
+didn't fit, and the examiner sees these names in every screen and query output.
+
+**How:**
+1. `data/pakistani_names.py`: short lists of common male first names, female first names
+   and surnames, plus real network prefixes (Jazz 030x/032x, Zong 031x, Ufone 033x,
+   Telenor 034x). `mobile()` = prefix + 7 random digits. Faker's `en_PK` wasn't used: it
+   has only male names, many rare or not Pakistani, and no phone format.
+2. **Same seed, same orders.** Names are drawn from a *second* `random.Random("42-people")`.
+   The main `random.Random(42)` makes exactly the same draws as before, so every order,
+   basket, timing and coordinate is identical (still 5,854 rules, MAE 4.46). Only the
+   labels changed.
+3. Restaurant names are "<surname>'s <suffix>", re-drawn if already used, so 200 distinct names.
+4. **Enforced in the database:** `CHECK (REGEXP_LIKE(phone, '^03[0-9]{2}-[0-9]{7}$'))` on
+   `riders.phone` and on `users.phone` (`phone IS NULL OR …`, because staff accounts have
+   none). Tests X8/X9: a `+1-555` number and a number without the dash both fail with error 3819.
+5. **API:** register rejects other formats (400) and normalises `03214567890` to `0321-4567890`
+   before the INSERT, so the CHECK never surprises a user. Smoke tests 96/96.
+
+**Examiner Q:** *Why validate the phone in both the API and the database?*
+**A:** They do different jobs. The **CHECK** is the guarantee: no path into the table (a
+script, an admin's UPDATE, a future endpoint) can store a bad number. The **API check**
+is for the user: it gives a clear message ("Phone must be a Pakistani mobile number like
+0321-4567890") and can *fix* harmless differences, like a missing dash, before saving.
+Without the API check, the user would get a generic 400 from the CHECK. Without the CHECK,
+the rule would hold only for data that came through this one endpoint.
+
+**Examiner Q2:** *The numbers look real. Is that a privacy problem?*
+**A:** They are random, not copied from anywhere, and the system never calls or texts them.
+But unlike the US 555 range, Pakistan has no reserved fictional range, so a random number
+*can* belong to someone. The README says so. For a public demo, a safer choice would be a
+clearly fake block (e.g. all `0300-00000xx`, as the test fixtures use).

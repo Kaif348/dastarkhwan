@@ -34,7 +34,8 @@ export default function Register() {
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Full name" value={form.full_name} onChange={set('full_name')} required />
           <TextField label="Email" type="email" value={form.email} onChange={set('email')} required />
-          <TextField label="Phone" value={form.phone} onChange={set('phone')} required />
+          <TextField label="Mobile" placeholder="0321-4567890" helperText="Pakistani mobile, 03XX-XXXXXXX"
+            value={form.phone} onChange={set('phone')} required />
           <TextField label="Password (min 6)" type="password" value={form.password} onChange={set('password')} required />
           <TextField label="Street address" value={form.line1} onChange={set('line1')} required />
           <TextField select label="Area" value={form.area} onChange={set('area')} required>

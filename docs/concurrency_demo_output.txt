@@ -1,12 +1,12 @@
 === Scenario 1: two DIFFERENT orders at the same time (SKIP LOCKED) ===
   orders o1=100006 o2=100007 | riders Near=352 Far=353
   A: assign_rider(o1) holding locks 15 s ... B starts 1 s later: assign_rider(o2)
-  Session A (connection 3039): rider 352 (Near)                                        took 15.03 s
-  Session B (connection 3040): rider 353 (Far)                                         took  0.01 s
+  Session A (connection 3074): rider 352 (Near)                                        took 15.02 s
+  Session B (connection 3075): rider 353 (Far)                                         took  0.02 s
   checks:
     [ok] A got the Near rider
     [ok] B got the Far rider (skipped A's locked row)
-    [ok] B did not wait for A (< 2 s, was 0.01 s)
+    [ok] B did not wait for A (< 2 s, was 0.02 s)
     [ok] A really held its locks (>= 14 s)
     [ok] DB: each order has its own rider
     [ok] DB: both riders now busy
@@ -15,13 +15,13 @@
 === Scenario 2: the SAME order from both sessions (order row lock) ===
   order o1=100009 | riders Near=354 Far=355
   A: assign_rider(o1) holding locks 15 s ... B starts 1 s later: assign_rider(o1)
-  Session A (connection 3041): rider 354 (Near)                                        took 15.02 s
-  Session B (connection 3042): ERROR 1644: Order 100009 already has rider 354          took 14.02 s
+  Session A (connection 3076): rider 354 (Near)                                        took 15.03 s
+  Session B (connection 3077): ERROR 1644: Order 100009 already has rider 354          took 14.03 s
   checks:
     [ok] A got the Near rider
     [ok] B failed with ERROR 1644
     [ok] B's message says 'already has rider'
-    [ok] B was blocked until A committed (~14 s, was 14.02 s)
+    [ok] B was blocked until A committed (~14 s, was 14.03 s)
     [ok] DB: order has exactly the Near rider
     [ok] DB: Far rider untouched (still available)
   Scenario 2: PASS

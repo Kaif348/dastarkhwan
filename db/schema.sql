@@ -76,7 +76,9 @@ CREATE TABLE riders (
   lat         DECIMAL(9,6)  NOT NULL,
   lng         DECIMAL(9,6)  NOT NULL,
   created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (rider_id)
+  PRIMARY KEY (rider_id),
+  -- Pakistani mobile format 03XX-XXXXXXX (e.g. 0321-4567890)
+  CONSTRAINT chk_riders_phone CHECK (REGEXP_LIKE(phone, '^03[0-9]{2}-[0-9]{7}$'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Everyone who uses the system: one row per person, with a role (DECISIONS D30).
@@ -108,7 +110,9 @@ CREATE TABLE users (
     OR (role = 'rider'    AND rider_id IS NOT NULL      AND restaurant_id IS NULL)
     OR (role = 'admin'    AND restaurant_id IS NULL     AND rider_id IS NULL)),
   -- only customers may exist without a login (staff always log in)
-  CONSTRAINT chk_users_login CHECK (role = 'customer' OR password_hash IS NOT NULL)
+  CONSTRAINT chk_users_login CHECK (role = 'customer' OR password_hash IS NOT NULL),
+  -- Pakistani mobile format 03XX-XXXXXXX; staff accounts may leave it empty
+  CONSTRAINT chk_users_phone CHECK (phone IS NULL OR REGEXP_LIKE(phone, '^03[0-9]{2}-[0-9]{7}$'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Delivery addresses; one customer (a users row with role 'customer') can have several.

@@ -4,15 +4,15 @@ item_association now holds 5,854 rules
 
 Top 10 rules by confidence:
             restaurant   if_customer_buys              suggest  support  confidence  lift
-Conley's Pizza Kitchen       Caesar Salad    Four Cheese Pizza    0.120       1.000 4.696
- Obrien's Coffee House         Side Salad Chicken Pesto Panini    0.150       1.000 4.211
-Conley's Pizza Kitchen      Chicken Wings    BBQ Chicken Pizza    0.167       1.000 4.000
-      Serrano's Bakery          Fruit Cup        Avocado Toast    0.134       1.000 3.969
-   Ward's Coffee House       Garlic Bread        Pasta Alfredo    0.130       1.000 3.968
- Woodard's Smash House        Onion Rings  Double Smash Burger    0.174       1.000 3.941
-  Henry's Grill & Buns Sweet Potato Fries        Veggie Burger    0.186       1.000 3.889
-   Ward's Coffee House      Potato Wedges        Club Sandwich    0.171       1.000 3.844
- Obrien's Coffee House        Hash Browns       Breakfast Wrap    0.138       1.000 3.810
-       Barnes's Bakery         Side Salad Chicken Pesto Panini    0.168       1.000 3.690
+ Anwar's Pizza Kitchen       Caesar Salad    Four Cheese Pizza    0.120       1.000 4.696
+   Shah's Coffee House         Side Salad Chicken Pesto Panini    0.150       1.000 4.211
+ Anwar's Pizza Kitchen      Chicken Wings    BBQ Chicken Pizza    0.167       1.000 4.000
+        Iqbal's Bakery          Fruit Cup        Avocado Toast    0.134       1.000 3.969
+Hussain's Coffee House       Garlic Bread        Pasta Alfredo    0.130       1.000 3.968
+  Saleem's Smash House        Onion Rings  Double Smash Burger    0.174       1.000 3.941
+  Rizvi's Grill & Buns Sweet Potato Fries        Veggie Burger    0.186       1.000 3.889
+Hussain's Coffee House      Potato Wedges        Club Sandwich    0.171       1.000 3.844
+   Shah's Coffee House        Hash Browns       Breakfast Wrap    0.138       1.000 3.810
+       Sheikh's Bakery         Side Salad Chicken Pesto Panini    0.168       1.000 3.690
 
-Done in 7.8s
+Done in 10.3s

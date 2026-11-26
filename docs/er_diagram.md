@@ -179,7 +179,7 @@ erDiagram
   (DECISIONS D30).
 - **restaurants ↔ cuisine is M:N** through **restaurant_cuisine** (composite PK
   `restaurant_id, cuisine_id`). Each restaurant has exactly one row with `is_primary = TRUE`
-  (e.g. Mccarty's Tandoor: South Asian primary, BBQ second).
+  (e.g. Hussain's Tandoor: South Asian primary, BBQ second).
 - **menu_category** is a lookup table: each menu item has exactly one category (FK
   `category_id`), and a category groups 0..n items.
 - An **order** belongs to exactly one customer, restaurant and delivery address. It has 1..n

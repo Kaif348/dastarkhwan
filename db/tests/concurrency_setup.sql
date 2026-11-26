@@ -15,7 +15,7 @@ USE food_delivery;
 
 SOURCE db/tests/concurrency_cleanup.sql
 
-INSERT INTO users (full_name, email, phone, role) VALUES ('TST Concurrency', 'cc.customer@tests.invalid', '+1-555-000-0010', 'customer');
+INSERT INTO users (full_name, email, phone, role) VALUES ('TST Concurrency', 'cc.customer@tests.invalid', '0300-0000010', 'customer');
 SET @c = LAST_INSERT_ID();
 INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '3 Test Street', 'Test Area', 32.000000, 74.800000, TRUE);
@@ -27,8 +27,8 @@ INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TS
 SET @cart = JSON_ARRAY(JSON_OBJECT('item_id', LAST_INSERT_ID()));
 
 INSERT INTO riders (full_name, phone, vehicle, status, lat, lng) VALUES
-  ('TST Rider Near', '+1-555-000-0011', 'scooter', 'available', 32.005000, 74.805000),
-  ('TST Rider Far',  '+1-555-000-0012', 'bike',    'available', 32.007500, 74.805000);
+  ('TST Rider Near', '0300-0000011', 'scooter', 'available', 32.005000, 74.805000),
+  ('TST Rider Far',  '0300-0000012', 'bike',    'available', 32.007500, 74.805000);
 
 CALL place_order(@c, @r, @a, @cart, NULL, 'card', @o1);
 CALL place_order(@c, @r, @a, @cart, NULL, 'card', @o2);
