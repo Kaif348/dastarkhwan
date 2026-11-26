@@ -100,9 +100,9 @@ The login page has one-click buttons that fill these in.
 | `python db/tests/test_roles.py` | allowed + denied queries for each of the 4 roles | 16/16 |
 | `python db/tests/concurrency_demo.py` | **two-session `assign_rider` concurrency demo** (SKIP LOCKED + order row lock) | 2/2 PASS |
 | `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400, secondary-cuisine filter, category lookup, Pakistani phone validation, whole-rupee prices/promos, fee formula, PKT session clock | 104/104 |
-| `cd server && npm run test:e2e` | customer orders → owner accepts (rider assigned) → preparing → ready → picked up → delivered → review | 26/26 |
+| `cd server && npm run test:e2e` | customer orders → owner accepts (rider assigned) → preparing → ready → picked up → delivered → review; plus the checkout address list before/after re-login and a stale token → 401 | 32/32 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | the 8 realism rules + money integrity | see `docs/realism_checks_output.txt` |
-| `python client/tests/render_check.py` | headless-Chrome render of 13 pages/roles (needs API + `npm run preview`) | 13/13 |
+| `python client/tests/render_check.py` | headless-Chrome render of 14 pages/roles, incl. checkout address and stale-token → login (needs API + `npm run preview`) | 14/14 |
 | `python db/benchmark.py --reset` | index before/after timings → `docs/performance.md` | Q4 >100× faster |
 
 The concurrency test can also be done by hand in two terminals:

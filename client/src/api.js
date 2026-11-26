@@ -10,6 +10,26 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// A 401 on a request that carried a token means the saved login is no longer
+// valid (tokens expire after 8 h; a new JWT_SECRET also invalidates them).
+// Without this, pages stayed "logged in" but empty (e.g. Checkout's "Deliver to"
+// list). Forget the old login and go to the login page, which says why and
+// returns to this page afterwards. Login/register themselves are left alone.
+api.interceptors.response.use(
+  (resp) => resp,
+  (err) => {
+    const sentToken = Boolean(err.config?.headers?.Authorization);
+    const isAuthCall = String(err.config?.url || '').startsWith('/auth/');
+    if (err.response?.status === 401 && sentToken && !isAuthCall) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      const next = encodeURIComponent(window.location.pathname);
+      window.location.assign(`/login?expired=1&next=${next}`);
+    }
+    return Promise.reject(err);
+  }
+);
+
 // Readable message from an API error ({ error: '...' } body) for <Alert>s.
 export function errorText(err) {
   return err?.response?.data?.error || err?.message || 'Something went wrong';

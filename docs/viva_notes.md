@@ -422,7 +422,7 @@ client. The same reasoning applies to role-based routing (UI) versus `requireRol
   (and Reject/Cancel) buttons.
 - Owner menu management: add, edit price, availability switch, delete.
 - Rider jobs page: **Picked up / Delivered** buttons.
-- `server/tests/e2e_flow.js`: the full story at API level. **26/26 pass**, saved in
+- `server/tests/e2e_flow.js`: the full story at API level. **32/32 pass** (steps 0a–0d check the checkout address list, D33), saved in
   `docs/e2e_output.txt`.
 - `npm run build` compiles, and a headless-Chrome check (`client/tests/render_check.py`)
   renders all 12 page/role combinations with live data.
@@ -1120,3 +1120,26 @@ rule is a business rule, so it is a CHECK, which is easy to drop if paisa were e
 **A:** Pakistan has no reserved fictional range, so random `03XX` numbers could belong to real people.
 Zeros are obviously fake but still pass the format CHECK. Phones aren't UNIQUE, so 100 numbers shared by
 8,350 people is fine for synthetic data.
+
+## Change 2026-11-27: checkout "Deliver to" empty after re-login (D33)
+
+**What:** a stale login (expired 8 h token, or one from before a rebuild) made every API call
+return 401, but the app still looked logged in, so Checkout showed an empty address list.
+Now any 401 on a logged-in request clears the saved login and opens
+`/login?expired=1&next=/checkout` ("Your session has expired"); after logging in the user is
+back on Checkout. Checkout also shows address-load errors and a "no saved address" warning.
+The demo seed guarantees the demo customer a default address.
+
+**How it was debugged:** compare the network responses. A fresh login, logout → login and
+owner → customer all returned the G-11 address (200). Only a stale token gave
+`401 Invalid or expired token`, and Checkout swallowed it.
+
+**Examiner Q:** *Why log the user out on a 401 instead of retrying?*
+**A:** a 401 means the token itself is invalid or expired, and retrying with the same token can't
+succeed. The only fix is a new login. Clearing it keeps the UI truthful. `/auth/*` calls are
+excluded so a wrong password still shows its own message.
+
+**Examiner Q:** *Can `next=` be abused to send users to another site?*
+**A:** no. Login only follows `next` if it is a path on this site: it must start with `/` but not
+`//` (a browser reads `//evil.com` as another site).
+

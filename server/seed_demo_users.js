@@ -10,6 +10,7 @@
 //   admin@demo.test    -> administrator
 const bcrypt = require('bcrypt');
 const { pool, query } = require('./src/db');
+const { CENTRE } = require('./src/areas');
 
 const PASSWORD = 'Demo@123';
 
@@ -26,6 +27,23 @@ async function main() {
   );
   await query(`UPDATE users SET email = 'customer@demo.test', password_hash = ? WHERE user_id = ?`,
     [hash, customer.user_id]);
+
+  // Checkout needs a delivery address ("Deliver to"). Every generated customer has
+  // one, but make sure of it here so the demo works after ANY rebuild: if the demo
+  // customer has none, add a default Home address in G-11; if they have some but
+  // none is marked default, mark the first one.
+  const [addr] = await query(
+    'SELECT COUNT(*) AS n, SUM(is_default) AS defaults, MIN(address_id) AS first_id FROM addresses WHERE customer_id = ?',
+    [customer.user_id]);
+  if (Number(addr.n) === 0) {
+    await query(
+      `INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
+       VALUES (?, 'Home', 'House 1, Street 1, G-11/2', 'G-11', ?, ?, TRUE)`,
+      [customer.user_id, CENTRE['G-11'].lat, CENTRE['G-11'].lng]);
+    console.log('demo customer had no address: added a default Home address in G-11');
+  } else if (Number(addr.defaults) === 0) {
+    await query('UPDATE addresses SET is_default = TRUE WHERE address_id = ?', [addr.first_id]);
+  }
   const [restaurant] = await query(
     `SELECT r.restaurant_id, r.name, r.lat, r.lng FROM restaurants r JOIN orders o ON o.restaurant_id = r.restaurant_id
       WHERE r.is_active AND r.opens_at = r.closes_at

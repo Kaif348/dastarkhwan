@@ -10,6 +10,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const [addresses, setAddresses] = useState([]);
   const [addressId, setAddressId] = useState('');
+  const [addrLoaded, setAddrLoaded] = useState(false);
   const [code, setCode] = useState('');
   const [promo, setPromo] = useState(null);        // { code, discount } once validated
   const [promoMsg, setPromoMsg] = useState('');
@@ -18,10 +19,14 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get('/addresses').then((r) => {
-      setAddresses(r.data);
-      if (r.data.length) setAddressId(r.data[0].address_id);
-    });
+    // Default address comes first (the API orders by is_default DESC).
+    api.get('/addresses')
+      .then((r) => {
+        setAddresses(r.data);
+        if (r.data.length) setAddressId(r.data[0].address_id);
+      })
+      .catch((e) => setError(`Could not load your addresses: ${errorText(e)}`))
+      .finally(() => setAddrLoaded(true));
   }, []);
 
   // A promo is checked for THIS subtotal; changing the cart means re-checking.
@@ -75,6 +80,9 @@ export default function Checkout() {
         <TextField select fullWidth label="Deliver to" value={addressId} onChange={(e) => setAddressId(e.target.value)} sx={{ mb: 2 }}>
           {addresses.map((a) => <MenuItem key={a.address_id} value={a.address_id}>{a.label}: {a.line1}, {a.area}</MenuItem>)}
         </TextField>
+        {addrLoaded && !addresses.length && !error && (
+          <Alert severity="warning" sx={{ mb: 2 }}>You have no saved delivery address, so an order cannot be placed.</Alert>
+        )}
 
         <Stack direction="row" spacing={1} alignItems="flex-start">
           <TextField label="Promo code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} size="small" />

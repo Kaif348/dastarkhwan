@@ -9,11 +9,12 @@ _Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.m
 | A | two-session concurrency demo | **2/2 PASS**: [concurrency_demo_output.txt](concurrency_demo_output.txt) |
 | B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **104/104**: [api_smoke_output.txt](api_smoke_output.txt) |
 | C (S5) | React customer flow | `npm run build` OK |
-| D (S6) | owner + rider pages; **E2E checkpoint** | E2E **26/26 PASS**: [e2e_output.txt](e2e_output.txt); render check **13/13**: [ui_render_check.txt](ui_render_check.txt) |
+| D (S6) | owner + rider pages; **E2E checkpoint** | E2E **32/32 PASS**: [e2e_output.txt](e2e_output.txt); render check **14/14**: [ui_render_check.txt](ui_render_check.txt) |
 | E (S7) | 8 views, 4 roles, 12 demo queries, admin API + Recharts dashboard + promos | roles **16/16**: [roles_test_output.txt](roles_test_output.txt); [queries_output.txt](queries_output.txt) |
 | F (S8) | apriori "people also ordered" | **5,879 rules**: [fbt_output.txt](fbt_output.txt) |
 | G (S9) | ETA model + FastAPI | GBR **MAE 4.42 min** vs formula 7.14: [ml_results.md](ml_results.md) |
 | H (S10) | performance, normalization, ER, viva notes, README | Q4 **>100× faster** with indexes (~134× last run): [performance.md](performance.md) |
+| fix (D33) | Checkout "Deliver to" empty after re-login: stale-token 401 now logs out → "session expired" login that returns to the page; Checkout shows address errors; seed guarantees the demo customer a default address | E2E **32/32**, render **14/14**, smoke 104/104 |
 | fix (D32) | PKR whole rupees everywhere (prices, min orders, promos, fee Rs 50 + Rs 15/km) + "Rs 1,250" UI; fake phones `0300-00000xx`; local street lines; Asia/Karachi clock (MySQL sessions `+05:00`) | all suites pass; [final_audit.md](final_audit.md) |
 | fix (D31) | Pakistani names + `03XX-XXXXXXX` mobiles (same seed; orders unchanged); phone CHECK + register validation | all suites pass |
 | fix (D30) | 16 tables: `users` (customers merged in), `cuisine` + `restaurant_cuisine` (M:N), `menu_category`, `promo_redemption`; ER diagram regenerated | rebuilt; all suites pass; ER = live schema (16/16 tables, 21/21 FKs) |

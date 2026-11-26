@@ -55,7 +55,10 @@ pages = [
     ("guest  /login", "/login", None, None, ["Log in", "Demo logins"]),
     ("guest  /owner -> login redirect", "/owner", None, None, ["Log in"]),
     ("cust   /restaurants/:id (cart+ETA)", f"/restaurants/{rid}", cust, cart, ["Your cart", "Delivery ~", "Subtotal", "Rs "]),
-    ("cust   /checkout", "/checkout", cust, cart, ["Checkout", "Deliver to", "Place order", "Rs 50 + Rs 15 per km", "JazzCash"]),
+    ("cust   /checkout", "/checkout", cust, cart, ["Checkout", "Deliver to", "Home: House", "Place order", "Rs 50 + Rs 15 per km", "JazzCash"]),
+    # stale token (expired / old secret): must land on login with a message, not an empty "Deliver to" list
+    ("cust   /checkout, stale token -> login", "/checkout", {"token": "stale.token.value", "user": cust["user"]}, cart,
+     ["Log in", "Your session has expired"]),
     ("cust   /orders", "/orders", cust, None, ["My orders", "Delivered", "Rs "]),
     ("cust   /orders/:id (tracking)", f"/orders/{last_order}", cust, None, ["Order #", "Picked up", "Your review", "Rs "]),
     ("cust   /owner -> own home", "/owner", cust, None, ["Restaurants"]),

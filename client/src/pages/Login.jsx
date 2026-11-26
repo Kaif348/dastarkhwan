@@ -13,13 +13,19 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  // Set by the 401 handler in api.js: ?expired=1&next=/checkout
+  const params = new URLSearchParams(location.search);
+  const expired = params.get('expired') === '1';
+  const rawNext = params.get('next') || '';
+  // Only same-site paths: '/checkout' yes; '//evil.com' or 'https://…' no (open redirect).
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null;
 
   async function submit(e) {
     e.preventDefault();
     setError('');
     try {
       const user = await login(email, password);
-      navigate(location.state?.from || HOME_FOR_ROLE[user.role], { replace: true });
+      navigate(location.state?.from || next || HOME_FOR_ROLE[user.role], { replace: true });
     } catch (err) {
       setError(errorText(err));
     }
@@ -30,6 +36,7 @@ export default function Login() {
       <Paper sx={{ p: 4 }}>
         <Typography variant="h5" gutterBottom>Log in</Typography>
         <Stack component="form" spacing={2} onSubmit={submit}>
+          {expired && !error && <Alert severity="info">Your session has expired. Please log in again.</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
           <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />

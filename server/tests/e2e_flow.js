@@ -21,7 +21,25 @@ async function main() {
   const menu = (await call('restaurant menu', 'GET', `/api/restaurants/${rid}`)).data.menu.filter((m) => m.is_available);
   const main = menu.find((m) => m.category === 'main');
   const side = menu.find((m) => m.category === 'side');
-  const addr = (await call('customer addresses', 'GET', '/api/addresses', { token: cust })).data[0];
+  // 0. Checkout's "Deliver to" list must be filled after every rebuild and every
+  //    login (bug: it showed empty after re-login). The seed guarantees an address;
+  //    a second login must see the same list; a stale token must be rejected (401),
+  //    which the client turns into "session expired, log in again".
+  const [dbAddr] = await query(
+    `SELECT COUNT(*) AS n, SUM(a.is_default) AS defaults FROM addresses a
+       JOIN users u ON u.user_id = a.customer_id WHERE u.email = 'customer@demo.test'`);
+  check('0a. seed: demo customer has a default address', Number(dbAddr.n) >= 1 && Number(dbAddr.defaults) >= 1,
+    `${dbAddr.n} address(es), ${dbAddr.defaults} default`);
+  const addrs1 = (await call('0b. Deliver-to list (first login)', 'GET', '/api/addresses', { token: cust,
+    note: (d) => d.map((a) => `${a.label}: ${a.line1}`).join('; ') })).data;
+  check('    list is not empty and the default is first', addrs1.length >= 1 && addrs1[0].is_default === true);
+  const cust2 = await login('customer@demo.test');                       // re-login
+  const addrs2 = (await call('0c. Deliver-to list after re-login', 'GET', '/api/addresses', { token: cust2,
+    note: (d) => `${d.length} address(es)` })).data;
+  check('    same addresses after re-login', JSON.stringify(addrs2) === JSON.stringify(addrs1));
+  await call('0d. stale/invalid token -> 401 (client logs out)', 'GET', '/api/addresses',
+    { token: `${cust2.slice(0, -4)}xxxx`, expect: 401 });
+  const addr = addrs2[0];
   const placed = await call('1. customer places order', 'POST', '/api/orders', {
     token: cust, expect: 201,
     body: { restaurant_id: rid, address_id: addr.address_id, items: [{ item_id: main.item_id, qty: 2 }, { item_id: side.item_id }], payment_method: 'cash' },

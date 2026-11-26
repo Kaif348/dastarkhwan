@@ -1,26 +1,28 @@
 PASS  guest  /restaurants                    
-      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Zaidi's Dhaba South Asian · F-7 Open ★ 3.93 (3713) ~15 min prep min Rs 400 Siddiqui's Burger Co. Burgers, Fast Fo
+      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1652) ~15 min prep min Rs 500 Tareen's Tandoor South As
 PASS  guest  /login                          
       text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  guest  /owner -> login redirect        
       text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  cust   /restaurants/:id (cart+ETA)     
-      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Iqbal's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1651 reviews) Minimum order Rs 500 Delivery ~46 min (ML model, 7.74 km) Mains Chicke
+      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Iqbal's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1652 reviews) Minimum order Rs 500 Delivery ~42 min (ML model, 7.74 km) Mains Chicke
 PASS  cust   /checkout                       
       text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Chicken Biryani Rs 590 1 × Chicken Tikka Rs 690 Deliver to Home: House 716, Street 26, G-11/2, G-11 Deliver to Promo code Promo cod
+PASS  cust   /checkout, stale token -> login 
+      text: FoodDash FoodDash Restaurants Login Register Log in Your session has expired. Please log in again. Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  cust   /orders                         
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100013 26 Nov 2026, 21:46 Iqbal's Tandoor Delivered Rs 1,466 0 min Track 99610 24 Nov 2026, 12:4
+      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100021 27 Nov 2026, 00:23 Iqbal's Tandoor Delivered Rs 1,466 0 min Track 100020 27 Nov 2026, 00:
 PASS  cust   /orders/:id (tracking)          
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100013 Delivered Placed 21:46 Accepted 21:46 Preparing 21:46 Ready 21:46 Picked up 21:46 Delivered 21:46 Restaurant: Iqbal's Tandoor Rider: I
+      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100021 Delivered Placed 00:23 Accepted 00:23 Preparing 00:23 Ready 00:23 Picked up 00:23 Delivered 00:23 Restaurant: Iqbal's Tandoor Rider: I
 PASS  cust   /owner -> own home              
-      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Zaidi's Dhaba South Asian · F-7 Open ★ 3.93 (3713) ~15 min prep min Rs 400
+      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1652) ~15 min pr
 PASS  owner  /owner                          
       text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Incoming orders Show finished No active orders right now. This page refreshes every 5 seconds. # Placed Customer Items Total Status Rider Actions
 PASS  owner  /owner/menu                     
       text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Menu New item name * New item name * Category Mains Category Price (Rs) * Price (Rs) * Add item Name Category Price (Rs) Available Chicken Biryani main ​ Delete Chicken 
 PASS  rider  /rider                          
-      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Imran Mirza · available No active jobs. New jobs appear here automatically. Recent #100013 Iqbal's Tandoor 26 Nov 2026, 21:46 Delivered #99982 Rana's Burger Co. 24 N
+      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Imran Mirza · available No active jobs. New jobs appear here automatically. Recent #100021 Iqbal's Tandoor 27 Nov 2026, 00:23 Delivered #100013 Iqbal's Tandoor 26 No
 PASS  admin  /admin                          
-      text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) Rs 250,879,300 all time Orders 100,001 94,195 delivered Avg order value Rs 2,663 Cancellation rate 5.81%
+      text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) Rs 250,880,766 all time Orders 100,003 94,196 delivered Avg order value Rs 2,663 Cancellation rate 5.81%
 PASS  admin  /admin/promos                   
       text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Promotions New promo Code * Code * Type percent Type Value (%) * Value (%) * Max discount (Rs) Max discount (Rs) Min order (Rs) Min order (Rs) Usage limit Usage lim
