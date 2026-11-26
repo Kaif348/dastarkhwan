@@ -502,8 +502,10 @@ that job needs.
    `UPDATE orders SET total = 0` is denied with 1143 (column denied).
 3. **rider:** `UPDATE (lat, lng) ON riders`, `UPDATE (status) ON orders`, nothing else.
 4. **admin:** SELECT on everything + write on promotions. No DELETE/DROP.
-5. Role assignment needs `ROLE_ADMIN` (see DECISIONS D16). The test falls back to
-   applying the identical GRANT lines to each user.
+5. Role assignment needs `ROLE_ADMIN` (see DECISIONS D16). After an admin ran
+   `db/admin_once.sql`, the test uses **real roles**: `SHOW GRANTS` lists
+   `GRANT customer_role@% TO fd_customer@localhost`, and it passes 16/16. Without that grant, the
+   test falls back to applying the identical GRANT lines to each user.
 
 **Examiner Q:** *The owner can UPDATE orders.status. What stops them from cancelling a delivered order?*
 **A:** The privilege system answers "*which columns* may you touch". The **trigger**

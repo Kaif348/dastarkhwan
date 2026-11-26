@@ -1,5 +1,5 @@
 roles.sql applied: 4 roles, 4 test users
-assignment mode: FALLBACK: roles_assign.sql refused (ERROR 1227, needs ROLE_ADMIN), so each role's GRANT lines from roles.sql were applied directly to its test user
+assignment mode: ROLES (GRANT role TO user)
 
 === customer_role  (login: fd_customer) ===
    grant: GRANT USAGE ON *.* TO fd_customer@localhost
@@ -7,6 +7,7 @@ assignment mode: FALLBACK: roles_assign.sql refused (ERROR 1227, needs ROLE_ADMI
    grant: GRANT SELECT ON food_delivery.v_restaurant_menu TO fd_customer@localhost
    grant: GRANT EXECUTE ON PROCEDURE food_delivery.check_promo TO fd_customer@localhost
    grant: GRANT EXECUTE ON PROCEDURE food_delivery.place_order TO fd_customer@localhost
+   grant: GRANT customer_role@% TO fd_customer@localhost
    PASS  expect allow | browse the menu view                             -> allowed (2 row(s))
    PASS  expect allow | check a promo via procedure                      -> allowed (0 row(s))
    PASS  expect deny  | read other customers' data                       -> DENIED 1142 table access denied
@@ -20,6 +21,7 @@ assignment mode: FALLBACK: roles_assign.sql refused (ERROR 1227, needs ROLE_ADMI
    grant: GRANT SELECT ON food_delivery.v_daily_sales TO fd_owner@localhost
    grant: GRANT SELECT ON food_delivery.v_restaurant_menu TO fd_owner@localhost
    grant: GRANT EXECUTE ON PROCEDURE food_delivery.assign_rider TO fd_owner@localhost
+   grant: GRANT owner_role@% TO fd_owner@localhost
    PASS  expect allow | live orders view                                 -> allowed (0 row(s))
    PASS  expect allow | read allowed order columns                       -> allowed (1 row(s))
    PASS  expect deny  | change an order total (column not granted)       -> DENIED 1143 column access denied
@@ -30,6 +32,7 @@ assignment mode: FALLBACK: roles_assign.sql refused (ERROR 1227, needs ROLE_ADMI
    grant: GRANT SELECT (order_id, rider_id, status), UPDATE (status) ON food_delivery.orders TO fd_rider@localhost
    grant: GRANT SELECT (rider_id, status), UPDATE (lat, lng) ON food_delivery.riders TO fd_rider@localhost
    grant: GRANT SELECT ON food_delivery.v_active_orders TO fd_rider@localhost
+   grant: GRANT rider_role@% TO fd_rider@localhost
    PASS  expect allow | live orders view                                 -> allowed (0 row(s))
    PASS  expect allow | update own location columns                      -> allowed (0 row(s))
    PASS  expect deny  | read the menu table                              -> DENIED 1142 table access denied
@@ -39,6 +42,7 @@ assignment mode: FALLBACK: roles_assign.sql refused (ERROR 1227, needs ROLE_ADMI
    grant: GRANT USAGE ON *.* TO fd_admin@localhost
    grant: GRANT SELECT ON food_delivery.* TO fd_admin@localhost
    grant: GRANT INSERT, UPDATE, DELETE ON food_delivery.promotions TO fd_admin@localhost
+   grant: GRANT admin_role@% TO fd_admin@localhost
    PASS  expect allow | KPI view                                         -> allowed (1 row(s))
    PASS  expect allow | manage promotions                                -> allowed (0 row(s))
    PASS  expect deny  | delete business data                             -> DENIED 1142 table access denied

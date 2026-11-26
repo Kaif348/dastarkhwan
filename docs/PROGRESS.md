@@ -26,10 +26,10 @@ passed 13/13, and the menu page showed "Delivery ~24 min (ML model)".
 - nothing required by the brief. Optional: export `docs/er_diagram.md` to PNG (paste it into https://mermaid.live).
 
 ## Known issues
-1. **Role assignment needs ROLE_ADMIN.** `db/roles_assign.sql` fails as `fooddb_app` with
-   `ERROR 1227 (42000): Access denied; you need (at least one of) the WITH ADMIN, ROLE_ADMIN, SUPER privilege(s)`.
-   Fix (one-time, as a MySQL admin): `mysql -u root -p < db/admin_once.sql`, then `python db/tests/test_roles.py`.
-   Until then the test applies the identical GRANTs directly to the test users (D16), and all 16 checks pass.
+1. ~~**Role assignment needs ROLE_ADMIN.**~~ **Resolved 2026-11-26.** `db/admin_once.sql` was run as a MySQL admin.
+   `test_roles.py` now reports `assignment mode: ROLES (GRANT role TO user)`: each test user holds its role
+   (`GRANT customer_role@% TO fd_customer@localhost` etc.), and 16/16 pass ([roles_test_output.txt](roles_test_output.txt)).
+   The fallback (D16) is still in the code, for a fresh MySQL install without the grant.
 2. `SHOW GRANTS FOR <role>` is not available to `fooddb_app` (needs `mysql.user`). The role test prints each test user's own grants instead (D17).
 3. Re-running `data/generate_data.py` empties `users` and `item_association`. Run `rebuild_all.py`, or afterwards `npm run seed` (server/) + `python ml/fbt.py` + `python ml/train_eta.py` (D23).
 4. Each E2E run leaves one real, completed order (0-minute delivery, because it is instant). Such orders are excluded from ML training (D26).

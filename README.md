@@ -97,8 +97,9 @@ The concurrency test can also be done by hand in two terminals:
 - [docs/ml_results.md](docs/ml_results.md): ETA model results (GradientBoosting MAE 4.40 min vs formula 8.01)
 - [docs/DECISIONS.md](docs/DECISIONS.md): every judgement call; [docs/PROGRESS.md](docs/PROGRESS.md): status and known issues
 
-## Known limitation
-Giving a role to a user (`db/roles_assign.sql`) needs MySQL's `ROLE_ADMIN` privilege,
-which the project account doesn't have. An administrator can run `db/admin_once.sql`
-once. Until then, `test_roles.py` applies the same grants directly, so the role
+## Role assignment on a fresh install
+Giving a role to a user (`db/roles_assign.sql`) needs MySQL's `ROLE_ADMIN` privilege.
+On a new machine, an administrator runs `db/admin_once.sql` once
+(`mysql -u root -p < db/admin_once.sql`). After that, `test_roles.py` assigns real roles.
+Without it, the test applies the same grants directly to each user, so the role
 privileges are still tested (DECISIONS D16).
