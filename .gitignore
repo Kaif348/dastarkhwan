@@ -1,0 +1,20 @@
+# Secrets - never commit
+server/.env
+db/local.cnf
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Trained ML models (regenerated from code)
+ml/models/*.joblib
+
+# Generated data / OS / editor
+data/*.csv
+.DS_Store
+Thumbs.db
+.vscode/
