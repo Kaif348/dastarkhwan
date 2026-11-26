@@ -19,5 +19,17 @@ component.
 2. Put the same password in `db/local.cnf` (git-ignored).
 3. `mysql --defaults-extra-file=db/local.cnf < db/schema.sql`
 4. `python -m pip install -r data/requirements.txt && python data/generate_data.py`
+5. `mysql --defaults-extra-file=db/local.cnf < db/procedures.sql`
+6. `mysql --defaults-extra-file=db/local.cnf < db/triggers.sql`
+
+Run every command from the project root (`concurrency_setup.sql` uses a relative `SOURCE`).
+
+## Tests
+| Command | Checks |
+|---------|--------|
+| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | realism rules R1–R8 + money integrity |
+| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order validations (16 checks) |
+| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_triggers.sql` | lifecycle, history, rider, payment, rating triggers (43 checks) |
+| [db/tests/concurrency_assign_rider.md](db/tests/concurrency_assign_rider.md) | manual two-terminal locking test |
 
 _More sections will be added as each slice is completed._

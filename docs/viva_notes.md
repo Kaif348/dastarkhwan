@@ -160,3 +160,101 @@ bypass is scoped tightly:
 - PK, FK, UNIQUE and CHECK constraints are never bypassed
 
 The realism and integrity queries then confirm the loaded data is consistent.
+
+---
+
+## S3 — Stored procedures, triggers, tests and the concurrency test
+
+**What:**
+- `db/procedures.sql`:
+  - `fn_distance_km` and `fn_is_open` (functions)
+  - `place_order` (validated, atomic order creation)
+  - `assign_rider` (concurrency-safe nearest-rider assignment)
+  - `refresh_restaurant_rating`
+- `db/triggers.sql`, seven triggers:
+  - order lifecycle state machine
+  - history audit trail
+  - `delivered_at` and `actual_minutes`
+  - rider release and payment settlement
+  - review guard and `rating_avg` cache
+- Tests: `test_place_order.sql` (16/16 pass), `test_triggers.sql` (43/43 pass), and a
+  two-terminal `assign_rider` test (`concurrency_assign_rider.md`).
+
+**Why:** Business rules live **inside the database**, so every client (Node
+server, admin console, a future mobile app) gets the same rules and none can
+skip them. A procedure makes a multi-table write all-or-nothing. A trigger
+fires on *every* UPDATE, including ad-hoc ones typed in a console.
+
+**How — `place_order`, step by step:**
+1. `DECLARE EXIT HANDLER FOR SQLEXCEPTION`: on any error, ROLLBACK, drop the temp
+   table and RESIGNAL, so the caller sees the original message.
+2. Cheap argument checks (cart is a non-empty JSON array, valid payment method).
+3. `START TRANSACTION`. Restaurant exists, is active and is **open now**
+   (`fn_is_open` handles same-day, overnight and 24h hours).
+4. The address belongs to this customer.
+5. `JSON_TABLE` unpacks the cart into a temp table (duplicates merged, qty 1–50).
+6. A LEFT JOIN with `restaurant_id` in the ON clause finds items from another restaurant.
+7. Unavailable items are rejected.
+8. The subtotal is priced from the **current menu**. Prices sent by the client are never trusted.
+9. Restaurant minimum order.
+10. Promo row locked `FOR UPDATE`, then checks: active, not yet valid, expired, wrong
+    restaurant, usage limit, promo minimum. Then compute the discount and increment `times_used`.
+11. Distance, fee and ETA (same formulas as the generator). INSERT the order (a trigger
+    writes the first history row), the items with price snapshot, and the payment. COMMIT.
+
+**How — `assign_rider`:**
+1. Lock the **order** row (`FOR UPDATE OF o`). Using `OF o` leaves the restaurant row unlocked.
+2. Reject the call if the order already has a rider or isn't confirmed/preparing.
+3. A cursor lists available riders nearest-first, as a non-locking read.
+4. Lock one candidate at a time by PK with `FOR UPDATE SKIP LOCKED`, re-checking `status='available'`.
+5. Mark the rider busy, set `orders.rider_id`, COMMIT.
+
+**How — triggers:**
+1. **BEFORE UPDATE** (can veto with SIGNAL and edit `NEW`):
+   - only state-machine arrows are allowed
+   - `picked_up` needs a rider
+   - `delivered` stamps `delivered_at` and computes `actual_minutes = TIMESTAMPDIFF(MINUTE, placed_at, delivered_at)`
+   - `cancelled` stamps `cancelled_at`
+2. **AFTER UPDATE** (the row is written; touches other tables):
+   - writes a history row
+   - frees the rider when the order is delivered or cancelled
+   - settles the payment: cash → paid, or refunded/void on cancel
+3. **AFTER INSERT** orders writes the first history row (`NULL → placed`).
+4. **Reviews:**
+   - BEFORE INSERT allows reviews of delivered orders only
+   - AFTER INSERT/UPDATE/DELETE recompute the exact `rating_avg`, so rounding error never accumulates
+5. All triggers are skipped when `@loading_history = 1` (the session-scoped bulk-load bypass from S2).
+
+**How — tests:**
+- The `tst_expect(name, sql, expected_error)` helper runs each statement through
+  `PREPARE/EXECUTE` inside a CONTINUE handler and records PASS/FAIL with the real message.
+- `tst_check(name, condition, actual)` records state assertions.
+- Fixtures are prefixed `TST` and placed ~45 km outside the city, and are removed at
+  the start and end of each run.
+- The "closed restaurant" fixture opens 1 h from *now* and closes 2 h from now, so the
+  test passes whatever time it runs.
+
+**Bugs met on the way:**
+1. **Test harness gap.** A sanity run (deliberately wrong expectations) showed the harness
+   crashing instead of reporting FAIL on `ERROR 1265 Data truncated` (bad ENUM value).
+   Under strict mode that is an error, but its SQLSTATE is `01000`, the *warning* class,
+   so `HANDLER FOR SQLEXCEPTION` didn't catch it. Fixed by also handling `SQLWARNING`.
+   The suites still pass, which proves no successful statement emits a stray warning.
+2. **Concurrency dry run.** When both test riders were busy, `assign_rider` correctly
+   assigned the nearest *real* rider. The cleanup then deleted that order and left the real
+   rider stuck as `busy`. Fixed the data, and every cleanup now frees riders held by
+   fixture orders before deleting them.
+
+**Examiner Q:** *Why not just `SELECT ... WHERE status='available' ORDER BY distance LIMIT 1 FOR UPDATE SKIP LOCKED`?*
+**A:** InnoDB locks every row it *examines*, not just the one it returns. Sorting by a
+computed distance means reading all available riders, so session A would lock all of
+them. Session B's SKIP LOCKED would then skip every rider and report "no rider
+available" while 290 are free. Locking candidates one at a time by primary key locks
+exactly one row, and SKIP LOCKED then only skips the rider another session is assigning
+at that moment. The two-terminal test shows B getting the next-nearest rider in 0.00 s.
+
+**Examiner Q2:** *Why BEFORE UPDATE for validation but AFTER UPDATE for the history row?*
+**A:** BEFORE runs before the row is written, so it can veto with SIGNAL and set values
+via `NEW` (delivered_at, actual_minutes). AFTER runs only once the change is final, so a
+history row is never written for an update that was rejected. Test X3 checks this: after
+two illegal updates there is still exactly one history row.
