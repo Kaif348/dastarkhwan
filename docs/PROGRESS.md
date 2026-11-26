@@ -8,11 +8,13 @@ _Updated after every slice. Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Choices
 - B (S4): Express API, 24 endpoints, demo users seeded, smoke test 68/68 ([output](api_smoke_output.txt)).
   Schema extended (users, predicted_minutes, avg_prep_minutes, item_association, `ready` status; see D4–D8).
 
+- C (S5): React customer pages (login/register, restaurants + filters, menu + cart + recommendations + ETA, checkout, my orders, tracking with 5 s polling). `npm run build` OK.
+
 ## In progress
-- C (S5): React customer flow
+- D (S6): owner/rider pages + E2E checkpoint
 
 ## Remaining
-- D (S6) owner/rider pages + E2E checkpoint · E (S7) views/roles/queries/admin
+- E (S7) views/roles/queries/admin
 - F (S8) FBT rules · G (S9) ETA model + FastAPI · H (S10) docs
 
 ## Known issues

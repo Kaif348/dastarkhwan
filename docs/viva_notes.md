@@ -357,3 +357,52 @@ guarantees they run in the same session. The same applies to `assign_rider`'s `@
 and every owner query has `WHERE restaurant_id = ?` with that value. Changing the URL
 or body can't reach another restaurant. Asking for another restaurant's order returns
 404, so the API doesn't even confirm it exists.
+
+---
+
+## S5 — React customer flow (`client/`)
+
+**What:** A Vite + React 19 single-page app with Material UI, React Router and axios:
+- Login and Register
+- restaurant list with area, cuisine and name filters
+- restaurant menu with cart, "People also ordered" and estimated delivery time
+- Checkout (address, promo code, payment method)
+- My Orders
+- Order tracking that polls every 5 s with a status timeline, plus a review form
+
+**Why:** It shows the database working end to end for a real user. Every screen is
+backed by an API endpoint, and every rule (open hours, item availability, promo
+rules, minimum order) is still enforced by the database. The UI only *displays* the
+error messages the procedures raise.
+
+**How:**
+1. `vite.config.js` proxies `/api` to Express on :3000, so the browser talks to one
+   origin and needs no CORS in development.
+2. `api.js` is one axios instance. An interceptor adds `Authorization: Bearer <token>`
+   to every request, and `errorText()` pulls the API's `{error}` message for alerts.
+3. `auth.jsx` is a React **context** holding the user. The token is kept in
+   localStorage, so a refresh keeps you logged in. Logout clears it.
+4. `cart.jsx` is a context for the cart. It belongs to **one restaurant**, because
+   `place_order` rejects foreign items, and it is saved in localStorage.
+5. `ProtectedRoute` gives **role-based routing**: not logged in → /login, wrong role →
+   your own home page. The API checks the role again on every call. The UI check is
+   only for convenience.
+6. **Menu page:**
+   - the delivery estimate comes from `POST /delivery-estimate` and is re-fetched when
+     the item count changes
+   - recommendations come from `GET /recommendations?items=<cart ids>`
+   - the Checkout button stays disabled below the restaurant's minimum order
+7. **Checkout:**
+   - Apply calls `/promos/validate`, the same `check_promo` procedure as the real order
+   - changing the cart resets the promo, because the discount depends on the subtotal
+   - Place order calls `POST /orders`, and the user goes on to tracking
+8. **Tracking:** `setInterval(load, 5000)` is cleared on unmount, and polling stops once
+   the order is delivered or cancelled. The timeline (MUI Stepper) shows the time of
+   each step from `order_status_history`.
+
+**Examiner Q:** *If the page hides the "Checkout" button below the minimum order, why does the database also check it?*
+**A:** The browser is under the user's control. Anyone can call `POST /api/orders` with
+curl or edit the JavaScript. Client-side checks are for a pleasant UI. The only checks
+that *count* are the ones in `place_order`, which runs inside the database for every
+client. The same reasoning applies to role-based routing (UI) versus `requireRole`
+(API).
