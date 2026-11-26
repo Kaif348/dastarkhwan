@@ -6,7 +6,6 @@ import api, { errorText, money } from '../api';
 import { useAuth } from '../auth';
 import { useCart } from '../cart';
 
-const CATEGORY_TITLE = { main: 'Mains', side: 'Sides', drink: 'Drinks', dessert: 'Desserts' };
 
 export default function RestaurantMenu() {
   const { id } = useParams();
@@ -44,7 +43,8 @@ export default function RestaurantMenu() {
   if (!r) return <Typography>Loading…</Typography>;
 
   const canOrder = r.is_open && r.is_active;
-  const byCat = r.menu.reduce((acc, m) => ({ ...acc, [m.category]: [...(acc[m.category] || []), m] }), {});
+  // The API sorts the menu by menu_category.sort_order, so groups appear in that order.
+  const byCat = r.menu.reduce((acc, m) => ({ ...acc, [m.category_label]: [...(acc[m.category_label] || []), m] }), {});
   const belowMin = subtotal < r.min_order;
 
   return (
@@ -52,7 +52,7 @@ export default function RestaurantMenu() {
       <Box>
         <Typography variant="h4">{r.name}</Typography>
         <Stack direction="row" spacing={1} sx={{ my: 1 }} useFlexGap flexWrap="wrap">
-          <Chip label={`${r.cuisine} · ${r.area}`} />
+          <Chip label={`${r.cuisines} · ${r.area}`} />
           <Chip label={r.is_open ? 'Open now' : `Closed (opens ${r.opens_at.slice(0, 5)})`} color={r.is_open ? 'success' : 'default'} />
           {r.rating_avg && <Chip label={`★ ${r.rating_avg} (${r.rating_count} reviews)`} />}
           {r.min_order > 0 && <Chip variant="outlined" label={`Minimum order ${money(r.min_order)}`} />}
@@ -61,7 +61,7 @@ export default function RestaurantMenu() {
         {!canOrder && <Alert severity="warning" sx={{ mb: 2 }}>This restaurant is not taking orders right now.</Alert>}
         {Object.entries(byCat).map(([cat, items]) => (
           <Paper key={cat} sx={{ p: 2, mb: 2 }}>
-            <Typography variant="h6">{CATEGORY_TITLE[cat] || cat}</Typography>
+            <Typography variant="h6">{cat}</Typography>
             <List dense>
               {items.map((m) => (
                 <ListItem key={m.item_id} divider

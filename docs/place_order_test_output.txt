@@ -1,0 +1,24 @@
+n	result	test_name	expected	actual
+1	PASS	T1 success: valid order + promo	success	success
+2	PASS	T1a order row created as placed	condition true	order 100001 status=placed
+3	PASS	T1b subtotal 11.00, discount 1.10, total = sub - disc + fee	condition true	sub=11.00 disc=1.10 fee=1.75 total=11.65 km=0.73
+4	PASS	T1c 2 line items with price snapshot	condition true	2 items, sum=11.00
+5	PASS	T1d card payment recorded as paid	condition true	card paid 11.65
+6	PASS	T1e promo usage incremented to 1	condition true	times_used=1
+7	PASS	T1g promo_redemption row written for the order	condition true	1 redemption row(s)
+8	PASS	T1f trigger wrote history NULL -> placed	condition true	1 history row(s)
+9	PASS	T2 closed restaurant	Restaurant is closed	Restaurant is closed (hours 15:38-16:38)
+10	PASS	T3 item from another restaurant	does not belong to this restaurant	Item 2575 does not belong to this restaurant
+11	PASS	T4 unavailable item	is not available	Item 2574 is not available right now
+12	PASS	T5 expired promo	Promo code has expired	Promo code has expired
+13	PASS	T6a single-use promo: first use OK	success	success
+14	PASS	T6b single-use promo: second use refused	usage limit reached	Promo code usage limit reached
+15	PASS	T7 below min order (3.00 < 10.00)	below the restaurant minimum	Subtotal 3.00 is below the restaurant minimum of 10.00
+16	PASS	T9 a non-customer user cannot place an order	Customer not found	Customer not found
+17	PASS	T8a only the 2 successful orders exist	condition true	2 orders for test customer
+18	PASS	T8c exactly 2 redemptions (no redemption for failed calls)	condition true	2 redemption(s)
+19	PASS	T8b failed promo attempts did not consume uses	condition true	TST_EXPIRED=0,TST_OK=1,TST_ONCE=1
+passed	failed	total
+19	0	19
+
+19/19 passed, 0 failed

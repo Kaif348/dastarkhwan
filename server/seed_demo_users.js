@@ -1,7 +1,8 @@
 // Seed the 4 demo logins (password Demo@123). Safe to re-run: upserts by email.
 //   node seed_demo_users.js        (from server/)
 //
-//   customer@demo.test -> the customer with the most delivered orders (has history)
+//   customer@demo.test -> the customer with the most delivered orders (has history);
+//                         that generated users row gets this email + a password
 //   owner@demo.test    -> owner of the most popular restaurant that is open 24h
 //                         (so a demo works at any time of day)
 //   rider@demo.test    -> an available rider, moved to that restaurant's location
@@ -15,11 +16,16 @@ const PASSWORD = 'Demo@123';
 async function main() {
   const hash = await bcrypt.hash(PASSWORD, 10);
 
-  const [customer] = await query(
-    `SELECT c.customer_id, c.full_name FROM customers c JOIN orders o ON o.customer_id = c.customer_id
-      WHERE o.status = 'delivered' AND c.email NOT LIKE '%@tests.invalid'
-      GROUP BY c.customer_id, c.full_name ORDER BY COUNT(*) DESC, c.customer_id LIMIT 1`
+  // Keep the same demo customer on re-runs; otherwise the generated customer
+  // with the most delivered orders.
+  const [existingCustomer] = await query(`SELECT user_id, full_name FROM users WHERE email = 'customer@demo.test'`);
+  const [customer] = existingCustomer ? [existingCustomer] : await query(
+    `SELECT u.user_id, u.full_name FROM users u JOIN orders o ON o.customer_id = u.user_id
+      WHERE u.role = 'customer' AND o.status = 'delivered' AND u.email NOT LIKE '%@tests.invalid'
+      GROUP BY u.user_id, u.full_name ORDER BY COUNT(*) DESC, u.user_id LIMIT 1`
   );
+  await query(`UPDATE users SET email = 'customer@demo.test', password_hash = ? WHERE user_id = ?`,
+    [hash, customer.user_id]);
   const [restaurant] = await query(
     `SELECT r.restaurant_id, r.name, r.lat, r.lng FROM restaurants r JOIN orders o ON o.restaurant_id = r.restaurant_id
       WHERE r.is_active AND r.opens_at = r.closes_at
@@ -34,23 +40,28 @@ async function main() {
   await query(`UPDATE riders SET lat = ?, lng = ?, status = IF(status = 'offline', 'available', status) WHERE rider_id = ?`,
     [restaurant.lat, restaurant.lng, rider.rider_id]);
 
-  const users = [
-    ['customer@demo.test', 'customer', customer.customer_id, null, null, customer.full_name],
-    ['owner@demo.test', 'owner', null, restaurant.restaurant_id, null, restaurant.name],
-    ['rider@demo.test', 'rider', null, null, rider.rider_id, rider.full_name],
-    ['admin@demo.test', 'admin', null, null, null, 'Administrator'],
+  // Staff logins: upsert by email (users.email is UNIQUE).
+  const staff = [
+    ['owner@demo.test', 'owner', `Owner of ${restaurant.name}`, restaurant.restaurant_id, null],
+    ['rider@demo.test', 'rider', rider.full_name, null, rider.rider_id],
+    ['admin@demo.test', 'admin', 'Administrator', null, null],
   ];
-  for (const [email, role, customerId, restaurantId, riderId] of users) {
+  for (const [email, role, fullName, restaurantId, riderId] of staff) {
     await query(
-      `INSERT INTO users (email, password_hash, role, customer_id, restaurant_id, rider_id)
+      `INSERT INTO users (full_name, email, password_hash, role, restaurant_id, rider_id)
        VALUES (?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = VALUES(role),
-         customer_id = VALUES(customer_id), restaurant_id = VALUES(restaurant_id), rider_id = VALUES(rider_id)`,
-      [email, hash, role, customerId, restaurantId, riderId]
+       ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), password_hash = VALUES(password_hash),
+         role = VALUES(role), restaurant_id = VALUES(restaurant_id), rider_id = VALUES(rider_id)`,
+      [fullName, email, hash, role, restaurantId, riderId]
     );
   }
   console.log(`Demo logins (password ${PASSWORD}):`);
-  console.table(users.map(([email, role, c, r, rd, name]) => ({ email, role, linked_to: name, id: c || r || rd || '-' })));
+  console.table([
+    { email: 'customer@demo.test', role: 'customer', linked_to: customer.full_name, id: customer.user_id },
+    { email: 'owner@demo.test', role: 'owner', linked_to: restaurant.name, id: restaurant.restaurant_id },
+    { email: 'rider@demo.test', role: 'rider', linked_to: rider.full_name, id: rider.rider_id },
+    { email: 'admin@demo.test', role: 'admin', linked_to: 'Administrator', id: '-' },
+  ]);
   await pool.end();
 }
 

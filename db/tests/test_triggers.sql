@@ -51,16 +51,16 @@ BEGIN
   -- free any rider still held by an unfinished fixture order
   UPDATE riders r
     JOIN orders o    ON o.rider_id = r.rider_id
-    JOIN customers c ON c.customer_id = o.customer_id
+    JOIN users c ON c.user_id = o.customer_id
      SET r.status = 'available'
    WHERE c.email LIKE '%@tests.invalid'
      AND o.status NOT IN ('delivered', 'cancelled') AND r.status = 'busy';
-  DELETE o FROM orders o JOIN customers c ON c.customer_id = o.customer_id
+  DELETE o FROM orders o JOIN users c ON c.user_id = o.customer_id
    WHERE c.email LIKE '%@tests.invalid';              -- items, history, payments, reviews cascade
   DELETE FROM promotions  WHERE code LIKE 'TST\_%';
   DELETE FROM restaurants WHERE name LIKE 'TST %';     -- menu_items cascade
   DELETE FROM riders      WHERE full_name LIKE 'TST %';
-  DELETE FROM customers   WHERE email LIKE '%@tests.invalid';   -- addresses cascade
+  DELETE FROM users       WHERE email LIKE '%@tests.invalid';   -- addresses cascade
 END $$
 
 DELIMITER ;
@@ -72,15 +72,15 @@ CREATE TEMPORARY TABLE tst_results (
   n INT AUTO_INCREMENT PRIMARY KEY, test_name VARCHAR(80), expected VARCHAR(200),
   actual VARCHAR(200), result CHAR(4));
 
-INSERT INTO customers (full_name, email, phone) VALUES ('TST Customer', 'trg.customer@tests.invalid', '+1-555-000-0002');
+INSERT INTO users (full_name, email, phone, role) VALUES ('TST Customer', 'trg.customer@tests.invalid', '+1-555-000-0002', 'customer');
 SET @c = LAST_INSERT_ID();
 INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '2 Test Street', 'Test Area', 31.950000, 74.750000, TRUE);
 SET @a = LAST_INSERT_ID();
-INSERT INTO restaurants (name, cuisine, area, lat, lng, opens_at, closes_at, min_order)
-VALUES ('TST Trigger Kitchen', 'Test', 'Test Area', 31.955000, 74.755000, '00:00', '00:00', 0.00);
+INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
+VALUES ('TST Trigger Kitchen', 'Test Area', 31.955000, 74.755000, '00:00', '00:00', 0.00);
 SET @r = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category, price) VALUES (@r, 'TST Meal', 'main', 10.00);
+INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TST Meal', 1, 10.00);
 SET @cart = JSON_ARRAY(JSON_OBJECT('item_id', LAST_INSERT_ID()));
 -- Rider standing exactly at the restaurant -> distance 0 -> picked first.
 INSERT INTO riders (full_name, phone, vehicle, status, lat, lng)

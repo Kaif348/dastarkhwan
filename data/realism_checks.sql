@@ -37,11 +37,12 @@ SELECT IF(HOUR(placed_at) IN (12, 13, 19, 20, 21), 'peak', 'off-peak') AS period
 FROM orders GROUP BY period WITH ROLLUP;
 
 SELECT '== R5: share of orders that used a promo code ==' AS `check`;
-SELECT COUNT(*)                                 AS orders,
-       SUM(promo_id IS NOT NULL)                AS with_promo,
-       ROUND(100 * AVG(promo_id IS NOT NULL), 1) AS promo_pct,
-       ROUND(AVG(IF(promo_id IS NOT NULL, discount, NULL)), 2) AS avg_discount
-FROM orders;
+-- An order used a promo when it has a promo_redemption row (LEFT JOIN: 0 or 1).
+SELECT COUNT(*)                                          AS orders,
+       SUM(pr.order_id IS NOT NULL)                      AS with_promo,
+       ROUND(100 * AVG(pr.order_id IS NOT NULL), 1)      AS promo_pct,
+       ROUND(AVG(IF(pr.order_id IS NOT NULL, o.discount, NULL)), 2) AS avg_discount
+FROM orders o LEFT JOIN promo_redemption pr ON pr.order_id = o.order_id;
 
 SELECT '== R6: top 10 co-purchased item pairs (same order) ==' AS `check`;
 SELECT a.name AS item_a, b.name AS item_b, COUNT(*) AS together
@@ -80,5 +81,10 @@ SELECT '== Integrity: totals add up, promo limits respected ==' AS `check`;
 SELECT SUM(total <> subtotal - discount + delivery_fee) AS bad_totals,
        SUM(subtotal <> (SELECT SUM(quantity * unit_price) FROM order_items i WHERE i.order_id = o.order_id)) AS bad_subtotals,
        (SELECT COUNT(*) FROM promotions WHERE usage_limit IS NOT NULL AND times_used > usage_limit) AS promos_over_limit,
-       (SELECT COUNT(*) FROM promotions WHERE usage_limit IS NOT NULL AND times_used = usage_limit) AS promos_at_limit
+       (SELECT COUNT(*) FROM promotions WHERE usage_limit IS NOT NULL AND times_used = usage_limit) AS promos_at_limit,
+       -- times_used is a counter cache: it must equal the number of redemptions
+       (SELECT COUNT(*) FROM promotions p
+         WHERE p.times_used <> (SELECT COUNT(*) FROM promo_redemption r WHERE r.promo_id = p.promo_id)) AS bad_times_used,
+       -- a discount without a redemption (or the reverse) would be inconsistent
+       SUM((o.discount > 0) <> EXISTS (SELECT 1 FROM promo_redemption r WHERE r.order_id = o.order_id)) AS bad_discounts
 FROM orders o;

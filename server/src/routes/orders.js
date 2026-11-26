@@ -20,7 +20,8 @@ async function loadOrder(orderId) {
        JOIN restaurants r   ON r.restaurant_id = o.restaurant_id
        JOIN addresses a     ON a.address_id = o.address_id
        LEFT JOIN riders rd  ON rd.rider_id = o.rider_id
-       LEFT JOIN promotions p ON p.promo_id = o.promo_id
+       LEFT JOIN promo_redemption pr ON pr.order_id = o.order_id      -- 0 or 1 row per order
+       LEFT JOIN promotions p ON p.promo_id = pr.promo_id
        LEFT JOIN payments pay ON pay.order_id = o.order_id
        LEFT JOIN reviews rv ON rv.order_id = o.order_id
       WHERE o.order_id = ?`,

@@ -3,12 +3,14 @@ const jwt = require('jsonwebtoken');
 
 // Create a signed token holding the user's id, role and linked record ids.
 // The server can trust these values later because only it knows JWT_SECRET.
+// A customer IS a users row (DECISIONS D30), so their customer_id is their
+// user_id; orders.customer_id and addresses.customer_id hold that value.
 function signToken(user) {
   const payload = {
     user_id: user.user_id,
     email: user.email,
     role: user.role,
-    customer_id: user.customer_id,
+    customer_id: user.role === 'customer' ? user.user_id : null,
     restaurant_id: user.restaurant_id,
     rider_id: user.rider_id,
   };

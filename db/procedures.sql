@@ -182,6 +182,12 @@ BEGIN
 
   START TRANSACTION;
 
+  -- Step 1b: the buyer must be a CUSTOMER. orders.customer_id references users,
+  -- and an FK cannot check the role, so this procedure does it (DECISIONS D30).
+  IF NOT EXISTS (SELECT 1 FROM users WHERE user_id = p_customer_id AND role = 'customer') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Customer not found';
+  END IF;
+
   -- Step 2: the restaurant must exist, be active, and be open right now.
   SELECT is_active, opens_at, closes_at, min_order, lat, lng
     INTO v_active, v_opens, v_closes, v_min_order, v_r_lat, v_r_lng
@@ -198,7 +204,7 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
-  -- Step 3: the address must belong to this customer (also proves the customer exists).
+  -- Step 3: the address must belong to this customer.
   SELECT lat, lng INTO v_a_lat, v_a_lng
     FROM addresses WHERE address_id = p_address_id AND customer_id = p_customer_id;
   IF v_a_lat IS NULL THEN
@@ -269,13 +275,21 @@ BEGIN
   SET v_total = v_subtotal - v_discount + v_fee;
 
   -- Step 11: write the order. The AFTER INSERT trigger adds the first history row.
-  INSERT INTO orders (customer_id, restaurant_id, address_id, promo_id, status,
+  INSERT INTO orders (customer_id, restaurant_id, address_id, status,
                       subtotal, discount, delivery_fee, total,
                       distance_km, estimated_minutes, placed_at)
-  VALUES (p_customer_id, p_restaurant_id, p_address_id, v_promo_id, 'placed',
+  VALUES (p_customer_id, p_restaurant_id, p_address_id, 'placed',
           v_subtotal, v_discount, v_fee, v_total,
           v_km, ROUND(18 + 2.6 * v_km), v_now);
-  SET p_order_id = LAST_INSERT_ID();   -- triggers do not disturb this value
+  SET p_order_id = LAST_INSERT_ID();   -- read it now: the next INSERT would change it
+
+  -- Step 11b: record the promo use (promo_redemption.order_id is UNIQUE, so an
+  -- order can never redeem twice). Same transaction: no order without its
+  -- redemption, and no redemption without its order.
+  IF v_promo_id IS NOT NULL THEN
+    INSERT INTO promo_redemption (promo_id, order_id, redeemed_at)
+    VALUES (v_promo_id, p_order_id, v_now);
+  END IF;
 
   -- Step 12: line items with a price snapshot.
   INSERT INTO order_items (order_id, item_id, quantity, unit_price)

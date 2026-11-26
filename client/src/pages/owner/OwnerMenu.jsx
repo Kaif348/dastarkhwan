@@ -3,16 +3,16 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import api, { errorText } from '../../api';
 
-const CATEGORIES = ['main', 'side', 'drink', 'dessert'];
-
 export default function OwnerMenu() {
   const [items, setItems] = useState([]);
+  const [categories, setCategories] = useState([]);  // from the menu_category table
   const [prices, setPrices] = useState({});          // edited prices, by item_id
   const [form, setForm] = useState({ name: '', category: 'main', price: '' });
   const [msg, setMsg] = useState(null);              // { severity, text }
 
   const load = () => api.get('/owner/menu-items').then((r) => setItems(r.data)).catch((e) => setMsg({ severity: 'error', text: errorText(e) }));
   useEffect(() => { load(); }, []);
+  useEffect(() => { api.get('/menu-categories').then((r) => setCategories(r.data)); }, []);
 
   async function run(promise, okText) {
     try { await promise; setMsg({ severity: 'success', text: okText }); load(); }
@@ -34,7 +34,7 @@ export default function OwnerMenu() {
         <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={2} onSubmit={create}>
           <TextField label="New item name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required sx={{ flex: 2 }} />
           <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} sx={{ flex: 1 }}>
-            {CATEGORIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+            {categories.map((c) => <MenuItem key={c.name} value={c.name}>{c.label}</MenuItem>)}
           </TextField>
           <TextField label="Price" type="number" inputProps={{ step: '0.05', min: '0.05' }} value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })} required sx={{ flex: 1 }} />

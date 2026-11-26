@@ -1,21 +1,24 @@
-# ER diagram
+# ER diagram (16 tables)
 
 Paste the block below into <https://mermaid.live> (or any Mermaid viewer) to export a PNG.
-GitHub and VS Code (with a Mermaid extension) render it directly.
+GitHub and VS Code (with a Mermaid extension) render it directly. It matches `db/schema.sql`.
 
 ```mermaid
 erDiagram
-    CUSTOMERS ||--o{ ADDRESSES : "has"
-    CUSTOMERS ||--o{ ORDERS : "places"
-    CUSTOMERS |o--o| USERS : "logs in as"
+    USERS ||--o{ ADDRESSES : "customer has"
+    USERS ||--o{ ORDERS : "customer places"
+    RESTAURANTS |o--o{ USERS : "owner runs"
+    RIDERS |o--o| USERS : "rider logs in as"
+    RESTAURANTS ||--|{ RESTAURANT_CUISINE : "serves"
+    CUISINE ||--o{ RESTAURANT_CUISINE : "served by"
     RESTAURANTS ||--o{ MENU_ITEMS : "offers"
+    MENU_CATEGORY ||--o{ MENU_ITEMS : "groups"
     RESTAURANTS ||--o{ ORDERS : "receives"
     RESTAURANTS |o--o{ PROMOTIONS : "may own"
-    RESTAURANTS |o--o{ USERS : "owned by (owner)"
     RIDERS |o--o{ ORDERS : "delivers"
-    RIDERS |o--o| USERS : "logs in as"
     ADDRESSES ||--o{ ORDERS : "delivered to"
-    PROMOTIONS |o--o{ ORDERS : "applied to"
+    PROMOTIONS ||--o{ PROMO_REDEMPTION : "redeemed in"
+    ORDERS ||--o| PROMO_REDEMPTION : "uses 0..1 promo"
     ORDERS ||--|{ ORDER_ITEMS : "contains"
     MENU_ITEMS ||--o{ ORDER_ITEMS : "appears in"
     ORDERS ||--|{ ORDER_STATUS_HISTORY : "logs"
@@ -24,19 +27,23 @@ erDiagram
     MENU_ITEMS ||--o{ ITEM_ASSOCIATION : "antecedent"
     MENU_ITEMS ||--o{ ITEM_ASSOCIATION : "suggested"
 
-    CUSTOMERS {
-        int customer_id PK
+    USERS {
+        int user_id PK
         varchar full_name
         varchar email UK
         varchar phone
+        char password_hash "bcrypt; NULL = customer without login"
+        enum role "customer owner rider admin"
+        int restaurant_id FK "owner only"
+        int rider_id FK, UK "rider only"
         datetime created_at
     }
     ADDRESSES {
         int address_id PK
-        int customer_id FK
+        int customer_id FK "users.user_id"
         varchar label
         varchar line1
-        varchar area
+        varchar area "one of 8 real areas"
         decimal lat
         decimal lng
         bool is_default
@@ -44,7 +51,6 @@ erDiagram
     RESTAURANTS {
         int restaurant_id PK
         varchar name
-        varchar cuisine
         varchar area
         decimal lat
         decimal lng
@@ -56,11 +62,26 @@ erDiagram
         decimal rating_avg "cache, trigger-maintained"
         int rating_count "cache, trigger-maintained"
     }
+    CUISINE {
+        smallint cuisine_id PK
+        varchar name UK
+    }
+    RESTAURANT_CUISINE {
+        int restaurant_id PK, FK
+        smallint cuisine_id PK, FK
+        bool is_primary "one per restaurant"
+    }
+    MENU_CATEGORY {
+        tinyint category_id PK
+        varchar name UK "main side drink dessert"
+        varchar label "Mains ..."
+        tinyint sort_order
+    }
     MENU_ITEMS {
         int item_id PK
         int restaurant_id FK "UK with name"
         varchar name
-        enum category "main side drink dessert"
+        tinyint category_id FK
         decimal price
         bool is_available
     }
@@ -84,16 +105,21 @@ erDiagram
         datetime valid_from
         datetime valid_to
         int usage_limit
-        int times_used
+        int times_used "counter cache of redemptions"
         bool is_active
+    }
+    PROMO_REDEMPTION {
+        int redemption_id PK
+        int promo_id FK
+        int order_id FK, UK
+        datetime redeemed_at
     }
     ORDERS {
         int order_id PK
-        int customer_id FK
+        int customer_id FK "users.user_id"
         int restaurant_id FK
         int address_id FK
         int rider_id FK "NULL until assigned"
-        int promo_id FK
         enum status "placed accepted preparing ready picked_up delivered cancelled"
         decimal subtotal "snapshot"
         decimal discount
@@ -136,15 +162,6 @@ erDiagram
         varchar comment
         datetime created_at
     }
-    USERS {
-        int user_id PK
-        varchar email UK
-        char password_hash "bcrypt"
-        enum role "customer owner rider admin"
-        int customer_id FK, UK
-        int restaurant_id FK
-        int rider_id FK, UK
-    }
     ITEM_ASSOCIATION {
         int item_id PK, FK
         int associated_item_id PK, FK
@@ -155,12 +172,20 @@ erDiagram
 ```
 
 ## Cardinalities in words
-- A **customer** has 1..n addresses and 0..n orders. An **order** belongs to exactly one
-  customer, one restaurant and one delivery address.
-- An **order** has 1..n order items (composite PK `order_id, item_id`), 1..n history rows,
-  exactly one payment (UNIQUE `order_id`) and at most one review (UNIQUE `order_id`).
+- **users** holds every person, with a `role`. A **customer** (role `customer`) has 1..n
+  addresses and 0..n orders. An **owner** links to exactly one restaurant, a **rider** user to
+  exactly one rider row. Admins link to nothing. A CHECK constraint enforces "the link matches
+  the role". `place_order` checks that the buyer's role is customer, because an FK can't
+  (DECISIONS D30).
+- **restaurants ↔ cuisine is M:N** through **restaurant_cuisine** (composite PK
+  `restaurant_id, cuisine_id`). Each restaurant has exactly one row with `is_primary = TRUE`
+  (e.g. Mccarty's Tandoor: South Asian primary, BBQ second).
+- **menu_category** is a lookup table: each menu item has exactly one category (FK
+  `category_id`), and a category groups 0..n items.
+- An **order** belongs to exactly one customer, restaurant and delivery address. It has 1..n
+  order items (composite PK `order_id, item_id`), 1..n history rows, exactly one payment
+  (UNIQUE `order_id`) and at most one review (UNIQUE `order_id`).
+- An order uses **0..1 promo**: at most one **promo_redemption** row (UNIQUE `order_id`).
+  A promotion is redeemed 0..n times. `promotions.times_used` caches that count.
 - A **rider** delivers 0..n orders. An order has 0..1 rider (NULL until `assign_rider`).
-- A **promotion** is global (`restaurant_id` NULL) or belongs to one restaurant. An order uses 0..1 promo.
-- **users** links a login to exactly one customer, restaurant (owner) or rider, depending
-  on `role` (enforced by a CHECK constraint). Admins link to none.
 - **item_association** is a many-to-many from `menu_items` to itself: "people who bought A also bought B".

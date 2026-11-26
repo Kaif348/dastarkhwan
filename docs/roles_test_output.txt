@@ -10,11 +10,12 @@ assignment mode: ROLES (GRANT role TO user)
    grant: GRANT customer_role@% TO fd_customer@localhost
    PASS  expect allow | browse the menu view                             -> allowed (2 row(s))
    PASS  expect allow | check a promo via procedure                      -> allowed (0 row(s))
-   PASS  expect deny  | read other customers' data                       -> DENIED 1142 table access denied
+   PASS  expect deny  | read other customers' data (users table)         -> DENIED 1142 table access denied
    PASS  expect deny  | insert an order directly (bypassing place_order) -> DENIED 1142 table access denied
 
 === owner_role  (login: fd_owner) ===
    grant: GRANT USAGE ON *.* TO fd_owner@localhost
+   grant: GRANT SELECT ON food_delivery.menu_category TO fd_owner@localhost
    grant: GRANT SELECT, INSERT, UPDATE ON food_delivery.menu_items TO fd_owner@localhost
    grant: GRANT SELECT (order_id, restaurant_id, rider_id, status), UPDATE (status) ON food_delivery.orders TO fd_owner@localhost
    grant: GRANT SELECT ON food_delivery.v_active_orders TO fd_owner@localhost

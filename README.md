@@ -1,7 +1,7 @@
 # FoodDash: Food Delivery Database Project
 
 A complete food-delivery system built around a **MySQL 8 database**:
-- a normalized schema with constraints
+- a normalized 16-table schema with constraints (ER diagram: `docs/er_diagram.md`)
 - stored procedures and triggers that enforce the business rules
 - reporting views and least-privilege roles
 - an index performance study
@@ -80,16 +80,16 @@ The login page has one-click buttons that fill these in.
 | Command | What it checks | Last result |
 |---------|----------------|-------------|
 | `python rebuild_all.py --test` | everything below, in order | all OK |
-| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order: success, closed restaurant, foreign item, unavailable item, expired promo, usage limit, below minimum, atomicity | 16/16 |
+| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order: success (+ promo_redemption row), closed restaurant, foreign item, unavailable item, expired promo, usage limit, below minimum, non-customer refused, atomicity | 19/19 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_triggers.sql` | state machine, history, delivered_at/actual_minutes, rider release, payments, review guard, rating cache, old status word rejected | 47/47 |
 | `python data/check_areas.py` | every restaurant/address/rider inside the Islamabad–Rawalpindi box and within 3.5 km of its area centre | PASS |
 | `python db/tests/test_roles.py` | allowed + denied queries for each of the 4 roles | 16/16 |
 | `python db/tests/concurrency_demo.py` | **two-session `assign_rider` concurrency demo** (SKIP LOCKED + order row lock) | 2/2 PASS |
-| `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400 | 87/87 |
+| `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400, secondary-cuisine filter, category lookup | 93/93 |
 | `cd server && npm run test:e2e` | customer orders → owner accepts (rider assigned) → preparing → ready → picked up → delivered → review | 26/26 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | the 8 realism rules + money integrity | see `docs/realism_checks_output.txt` |
 | `python client/tests/render_check.py` | headless-Chrome render of 13 pages/roles (needs API + `npm run preview`) | 13/13 |
-| `python db/benchmark.py --reset` | index before/after timings → `docs/performance.md` | Q4 ~185× faster |
+| `python db/benchmark.py --reset` | index before/after timings → `docs/performance.md` | Q4 >100× faster |
 
 The concurrency test can also be done by hand in two terminals:
 [db/tests/concurrency_assign_rider.md](db/tests/concurrency_assign_rider.md).

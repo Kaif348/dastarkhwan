@@ -57,6 +57,19 @@ AREAS = list(AREA_CENTRE)
 BOUNDS = _AREA_FILE["bounds"]          # lat 33.55-33.75, lng 72.95-73.15
 SPREAD_LAT, SPREAD_LNG = 0.006, 0.007  # 1 sigma ~ 0.65 km; a sector is ~2 km across
 
+# menu_category is a fixed lookup table filled by schema.sql; these ids match it.
+CATEGORY_ID = {"main": 1, "side": 2, "drink": 3, "dessert": 4}
+
+# Second cuisine (restaurant_cuisine is M:N), decided by the restaurant's name
+# suffix, so it is deterministic and uses no random numbers (the seed-42 data
+# stays identical). Suffixes not listed serve only their primary cuisine.
+EXTRA_CUISINE = {
+    "Burger Co.": "Fast Food", "Smash House": "Fast Food", "Grill & Buns": "Fast Food",
+    "Pizzeria": "Italian", "Pizza Kitchen": "Italian", "Slice House": "Fast Food",
+    "Tandoor": "BBQ", "Shawarma Spot": "Middle Eastern", "Grill": "BBQ",
+    "Bakery": "Bakery", "Noodle Bar": "Fast Food",
+}
+
 # Hour-of-day demand curve (R1).
 HOUR_WEIGHTS = [0.6, 0.3, 0.15, 0.1, 0.1, 0.15, 0.4, 0.9, 1.5, 1.4, 1.3, 2.5,
                 5.5, 6.0, 4.0, 2.2, 2.0, 2.8, 4.5, 7.0, 7.5, 5.5, 3.2, 1.6]
@@ -208,14 +221,16 @@ def generate(n_orders: int):
 
     before_start = lambda: START - timedelta(days=rng.randint(30, 400), minutes=rng.randint(0, 1439))
 
-    # ---- customers + addresses
+    # ---- customers (users with role 'customer') + addresses
+    # The generated customers have no login: password_hash stays NULL. user_id =
+    # customer number, so orders.customer_id / addresses.customer_id point at it.
     customers, addresses, cust_addrs = [], [], {}
     cust_weight = []
     aid = 0
     for cid in range(1, N_CUSTOMERS + 1):
         first, last = fake.first_name(), fake.last_name()
         customers.append((cid, f"{first} {last}", f"{first.lower()}.{last.lower()}{cid}@example.com",
-                          fake.numerify("+1-555-###-####"), before_start()))
+                          fake.numerify("+1-555-###-####"), "customer", before_start()))
         cust_weight.append(rng.lognormvariate(0, 1.0))         # a few heavy users
         home = rng.choice(AREAS)
         n_addr = rng.choices([1, 2, 3], [0.6, 0.3, 0.1])[0]
@@ -230,7 +245,9 @@ def generate(n_orders: int):
     cust_cw = cum(cust_weight)
 
     # ---- restaurants + menus
-    restaurants, menu_items = [], []
+    restaurants, menu_items, restaurant_cuisine = [], [], []
+    cuisine_ids = {name: i for i, name in enumerate(
+        list(CUISINES) + sorted(set(EXTRA_CUISINE.values()) - set(CUISINES)), start=1)}
     rest_info = {}           # rid -> dict(lat, lng, opens, closes, min_cents, menu)
     cuisine_names = list(CUISINES)
     cuisine_w = [CUISINES[c]["weight"] for c in cuisine_names]
@@ -255,16 +272,21 @@ def generate(n_orders: int):
             else:
                 opens, closes = 11 * 60, 23 * 60
         min_cents = rng.choice([0, 500, 800, 1000, 1200])
-        restaurants.append((rid, f"{fake.last_name()}'s {rng.choice(tpl['suffixes'])}", cuisine, area,
+        suffix = rng.choice(tpl['suffixes'])
+        restaurants.append((rid, f"{fake.last_name()}'s {suffix}", area,
                             lat, lng, hm(opens), hm(closes), money(min_cents),
                             True, before_start()))
+        restaurant_cuisine.append((rid, cuisine_ids[cuisine], True))            # primary
+        extra = EXTRA_CUISINE.get(suffix)
+        if extra and extra != cuisine:
+            restaurant_cuisine.append((rid, cuisine_ids[extra], False))
         menu = {"by_name": {}, "main": [], "side": [], "drink": [], "dessert": [], "mains_tpl": {}}
         for cat in ("main", "side", "drink", "dessert"):
             for entry in tpl[cat]:
                 name, price = entry[0], entry[1]
                 iid += 1
                 cents = int(round(price * 100 * rng.uniform(0.9, 1.15) / 5) * 5)
-                menu_items.append([iid, rid, name, cat, money(cents), True])
+                menu_items.append([iid, rid, name, CATEGORY_ID[cat], money(cents), True])
                 menu["by_name"][name] = (iid, cents)
                 menu[cat].append((iid, cents))
                 if cat == "main":
@@ -275,8 +297,9 @@ def generate(n_orders: int):
                           "quality": rng.gauss(0, 0.3),                 # affects ratings
                           "prep_offset": rng.gauss(0, 3)}               # some kitchens are slower
     # A few restaurants have closed down (history stays).
+    R_IS_ACTIVE = 8          # position of is_active in a restaurants row (see the column list below)
     for rid in range(N_RESTAURANTS - 2, N_RESTAURANTS + 1):
-        r = list(restaurants[rid - 1]); r[9] = False; restaurants[rid - 1] = tuple(r)
+        r = list(restaurants[rid - 1]); r[R_IS_ACTIVE] = False; restaurants[rid - 1] = tuple(r)
 
     open_by_hour = []
     for h in range(24):
@@ -321,7 +344,7 @@ def generate(n_orders: int):
     stamps = sorted(START + timedelta(days=d, hours=h, minutes=rng.randint(0, 59), seconds=rng.randint(0, 59))
                     for d, h in zip(days, hours))
 
-    orders, items, history, payments, reviews = [], [], [], [], []
+    orders, items, history, payments, reviews, redemptions = [], [], [], [], [], []
     for oid, t0 in enumerate(stamps, start=1):
         h = t0.hour
         peak = h in PEAK_HOURS
@@ -380,6 +403,7 @@ def generate(n_orders: int):
                 discount = (min(round(subtotal * p[3] / 100), p[4]) if p[2] == "percent"
                             else min(p[3] * 100, subtotal))
                 used[promo_idx] += 1
+                redemptions.append((promo_idx + 1, oid, t0))      # promo_id, order_id, redeemed_at
         fee = delivery_fee_cents(km)
         total = subtotal - discount + fee
         est = estimated_minutes(km)
@@ -409,7 +433,7 @@ def generate(n_orders: int):
                     rider = rng.choices(rider_ids, cum_weights=rider_cw)[0]
             cancelled_at = status_rows[-1][3] + timedelta(seconds=rng.randint(30, 400))
             status_rows.append((oid, stage, "cancelled", cancelled_at))
-            orders.append((oid, cid, rid, aid, rider, None if promo_idx is None else promo_idx + 1,
+            orders.append((oid, cid, rid, aid, rider,
                            "cancelled", money(subtotal), money(discount), money(fee), money(total),
                            round(km, 2), est, None, t0, None, cancelled_at, rng.choice(CANCEL_REASONS)))
             payments.append((oid, method, money(total), "void" if method == "cash" else "refunded",
@@ -423,7 +447,7 @@ def generate(n_orders: int):
                             (oid, "preparing", "ready", t0 + timedelta(seconds=ready_s)),
                             (oid, "ready", "picked_up", t0 + timedelta(seconds=pickup_s)),
                             (oid, "picked_up", "delivered", delivered_at)]
-            orders.append((oid, cid, rid, aid, rider, None if promo_idx is None else promo_idx + 1,
+            orders.append((oid, cid, rid, aid, rider,
                            "delivered", money(subtotal), money(discount), money(fee), money(total),
                            round(km, 2), est, actual, t0, delivered_at, None, None))
             payments.append((oid, method, money(total), "paid", delivered_at if method == "cash" else t0))
@@ -445,17 +469,20 @@ def generate(n_orders: int):
     promo_rows = [(i + 1, p[0], p[1], p[2], p[3], None if p[4] is None else money(p[4]), money(p[5]),
                    p[6], p[7], p[8], used[i], p[9]) for i, p in enumerate(promos)]
     return {
-        "customers": (customers, "customer_id, full_name, email, phone, created_at"),
-        "restaurants": (restaurants, "restaurant_id, name, cuisine, area, lat, lng, opens_at, closes_at, "
+        "users": (customers, "user_id, full_name, email, phone, role, created_at"),
+        "restaurants": (restaurants, "restaurant_id, name, area, lat, lng, opens_at, closes_at, "
                                      "min_order, is_active, created_at"),
+        "cuisine": ([(i, n) for n, i in cuisine_ids.items()], "cuisine_id, name"),
+        "restaurant_cuisine": (restaurant_cuisine, "restaurant_id, cuisine_id, is_primary"),
         "addresses": (addresses, "address_id, customer_id, label, line1, area, lat, lng, is_default"),
         "riders": (riders, "rider_id, full_name, phone, vehicle, status, lat, lng, created_at"),
-        "menu_items": (menu_items, "item_id, restaurant_id, name, category, price, is_available"),
+        "menu_items": (menu_items, "item_id, restaurant_id, name, category_id, price, is_available"),
         "promotions": (promo_rows, "promo_id, code, restaurant_id, discount_type, discount_value, max_discount, "
                                    "min_order, valid_from, valid_to, usage_limit, times_used, is_active"),
-        "orders": (orders, "order_id, customer_id, restaurant_id, address_id, rider_id, promo_id, status, "
+        "orders": (orders, "order_id, customer_id, restaurant_id, address_id, rider_id, status, "
                            "subtotal, discount, delivery_fee, total, distance_km, estimated_minutes, "
                            "actual_minutes, placed_at, delivered_at, cancelled_at, cancel_reason"),
+        "promo_redemption": (redemptions, "promo_id, order_id, redeemed_at"),
         "order_items": (items, "order_id, item_id, quantity, unit_price"),
         "order_status_history": (history, "order_id, old_status, new_status, changed_at"),
         "payments": (payments, "order_id, method, amount, status, paid_at"),
@@ -472,8 +499,11 @@ def cum(weights):
 
 
 # --------------------------------------------------------------------------- load
-LOAD_ORDER = ["customers", "restaurants", "addresses", "riders", "menu_items", "promotions",
-              "orders", "order_items", "order_status_history", "payments", "reviews"]
+# Parents before children. menu_category is NOT here: it is a fixed lookup table
+# filled by schema.sql, so it is neither truncated nor reloaded.
+LOAD_ORDER = ["users", "restaurants", "cuisine", "restaurant_cuisine", "addresses", "riders",
+              "menu_items", "promotions", "orders", "promo_redemption", "order_items",
+              "order_status_history", "payments", "reviews"]
 
 
 def load(tables: dict):
@@ -487,9 +517,10 @@ def load(tables: dict):
             # Empty everything so the script is re-runnable. FK checks are off ONLY
             # for TRUNCATE (MySQL refuses to truncate a referenced table otherwise).
             cur.execute("SET FOREIGN_KEY_CHECKS = 0")
-            # users (demo logins) and item_association (ML rules) are rebuilt by
-            # server/seed_demo_users.js and ml/fbt.py after a reload.
-            for t in ["item_association", "users"] + list(reversed(LOAD_ORDER)):
+            # users here holds the generated customers; the demo logins (staff +
+            # customer@demo.test) are added by server/seed_demo_users.js, and
+            # item_association (ML rules) by ml/fbt.py, after a reload.
+            for t in ["item_association"] + list(reversed(LOAD_ORDER)):
                 cur.execute(f"TRUNCATE TABLE {t}")
             cur.execute("SET FOREIGN_KEY_CHECKS = 1")      # inserts below ARE FK-checked
 

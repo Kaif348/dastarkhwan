@@ -46,7 +46,7 @@ export default function Restaurants() {
             <CardActionArea component={Link} to={`/restaurants/${r.restaurant_id}`} sx={{ height: '100%' }}>
               <CardContent>
                 <Typography variant="h6" noWrap>{r.name}</Typography>
-                <Typography variant="body2" color="text.secondary">{r.cuisine} · {r.area}</Typography>
+                <Typography variant="body2" color="text.secondary">{r.cuisines} · {r.area}</Typography>
                 <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} useFlexGap flexWrap="wrap">
                   <Chip size="small" label={r.is_open ? 'Open' : `Closed (${r.opens_at.slice(0, 5)}–${r.closes_at.slice(0, 5)})`}
                         color={r.is_open ? 'success' : 'default'} />

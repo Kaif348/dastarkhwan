@@ -31,7 +31,7 @@ GRANT SELECT  ON food_delivery.v_restaurant_menu TO customer_role;
 GRANT EXECUTE ON PROCEDURE food_delivery.place_order TO customer_role;
 GRANT EXECUTE ON PROCEDURE food_delivery.check_promo TO customer_role;
 GRANT INSERT  ON food_delivery.reviews TO customer_role;
--- NOT granted: any base table such as customers, payments, orders.
+-- NOT granted: any base table such as users, payments, orders.
 
 -- 4. owner_role: see live orders + daily sales, manage menu items, move order
 --    status, assign riders. Column-level grants on orders: an owner may read
@@ -40,15 +40,17 @@ GRANT SELECT ON food_delivery.v_active_orders  TO owner_role;
 GRANT SELECT ON food_delivery.v_daily_sales    TO owner_role;
 GRANT SELECT ON food_delivery.v_restaurant_menu TO owner_role;
 GRANT SELECT, INSERT, UPDATE ON food_delivery.menu_items TO owner_role;
+-- owners need the category lookup table to add or edit menu items
+GRANT SELECT ON food_delivery.menu_category TO owner_role;
 GRANT SELECT (order_id, restaurant_id, status, rider_id), UPDATE (status) ON food_delivery.orders TO owner_role;
 GRANT EXECUTE ON PROCEDURE food_delivery.assign_rider TO owner_role;
--- NOT granted: DELETE anywhere, customers, payments, changing order totals.
+-- NOT granted: DELETE anywhere, users, payments, changing order totals.
 
 -- 5. rider_role: see live orders, move status (picked_up/delivered), update own location.
 GRANT SELECT ON food_delivery.v_active_orders TO rider_role;
 GRANT SELECT (order_id, status, rider_id), UPDATE (status) ON food_delivery.orders TO rider_role;
 GRANT SELECT (rider_id, status), UPDATE (lat, lng) ON food_delivery.riders TO rider_role;
--- NOT granted: menu, payments, customers, any other order column.
+-- NOT granted: menu, payments, users, any other order column.
 
 -- 6. admin_role: read everything (reports), manage promotions.
 GRANT SELECT ON food_delivery.* TO admin_role;

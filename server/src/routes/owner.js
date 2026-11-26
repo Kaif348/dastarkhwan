@@ -24,7 +24,7 @@ router.get('/orders', async (req, res) => {
                FROM order_items oi JOIN menu_items m ON m.item_id = oi.item_id
               WHERE oi.order_id = o.order_id) AS items_summary
        FROM orders o
-       JOIN customers c ON c.customer_id = o.customer_id
+       JOIN users c ON c.user_id = o.customer_id
        JOIN addresses a ON a.address_id = o.address_id
        LEFT JOIN riders rd ON rd.rider_id = o.rider_id
       WHERE o.restaurant_id = ?
@@ -62,32 +62,39 @@ router.patch('/orders/:id/status', async (req, res) => {
 });
 
 // ---- menu items CRUD -------------------------------------------------------
-const CATEGORIES = ['main', 'side', 'drink', 'dessert'];
+// The API speaks category NAMES ('main', 'side', ...); the table stores
+// category_id (FK to the menu_category lookup table). categoryId() translates.
+async function categoryId(name) {
+  const [row] = await query('SELECT category_id FROM menu_category WHERE name = ?', [name]);
+  if (!row) {
+    const all = await query('SELECT name FROM menu_category ORDER BY sort_order');
+    throw new HttpError(400, `category must be one of ${all.map((c) => c.name).join(', ')}`);
+  }
+  return row.category_id;
+}
 
 function validateItem(b, partial = false) {
   if (!partial) requireFields(b, ['name', 'category', 'price']);
-  if (b.category !== undefined && !CATEGORIES.includes(b.category)) {
-    throw new HttpError(400, `category must be one of ${CATEGORIES.join(', ')}`);
-  }
   if (b.price !== undefined && !(Number(b.price) > 0)) throw new HttpError(400, 'price must be > 0');
 }
 
+const ITEM_SELECT = `SELECT m.item_id, m.name, mc.name AS category, m.price, m.is_available
+                       FROM menu_items m JOIN menu_category mc ON mc.category_id = m.category_id`;
+
 // GET /api/owner/menu-items
 router.get('/menu-items', async (req, res) => {
-  const rows = await query(
-    `SELECT item_id, name, category, price, is_available FROM menu_items
-      WHERE restaurant_id = ? ORDER BY FIELD(category, 'main', 'side', 'drink', 'dessert'), name`,
-    [req.user.restaurant_id]
-  );
+  const rows = await query(`${ITEM_SELECT} WHERE m.restaurant_id = ? ORDER BY mc.sort_order, m.name`,
+    [req.user.restaurant_id]);
   res.json(rows.map((m) => ({ ...m, is_available: Boolean(m.is_available) })));
 });
 
 // POST /api/owner/menu-items  body: { name, category, price, is_available? }
 router.post('/menu-items', async (req, res) => {
   validateItem(req.body);
+  const catId = await categoryId(req.body.category);
   const r = await query(
-    'INSERT INTO menu_items (restaurant_id, name, category, price, is_available) VALUES (?, ?, ?, ?, ?)',
-    [req.user.restaurant_id, req.body.name, req.body.category, Number(req.body.price), req.body.is_available !== false]
+    'INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (?, ?, ?, ?, ?)',
+    [req.user.restaurant_id, req.body.name, catId, Number(req.body.price), req.body.is_available !== false]
   );
   res.status(201).json({ item_id: r.insertId, ...req.body });
 });
@@ -98,16 +105,17 @@ router.put('/menu-items/:id', async (req, res) => {
   const id = toId(req.params.id);
   validateItem(req.body, true);
   const b = req.body;
+  const catId = b.category === undefined ? null : await categoryId(b.category);
   const r = await query(
     `UPDATE menu_items
-        SET name = COALESCE(?, name), category = COALESCE(?, category),
+        SET name = COALESCE(?, name), category_id = COALESCE(?, category_id),
             price = COALESCE(?, price), is_available = COALESCE(?, is_available)
       WHERE item_id = ? AND restaurant_id = ?`,
-    [b.name ?? null, b.category ?? null, b.price ?? null,
+    [b.name ?? null, catId, b.price ?? null,
      b.is_available === undefined ? null : Boolean(b.is_available), id, req.user.restaurant_id]
   );
   if (r.affectedRows === 0) throw new HttpError(404, 'Menu item not found');
-  const [item] = await query('SELECT item_id, name, category, price, is_available FROM menu_items WHERE item_id = ?', [id]);
+  const [item] = await query(`${ITEM_SELECT} WHERE m.item_id = ?`, [id]);
   res.json({ ...item, is_available: Boolean(item.is_available) });
 });
 

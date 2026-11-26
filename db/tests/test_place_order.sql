@@ -51,16 +51,16 @@ BEGIN
   -- free any rider still held by an unfinished fixture order
   UPDATE riders r
     JOIN orders o    ON o.rider_id = r.rider_id
-    JOIN customers c ON c.customer_id = o.customer_id
+    JOIN users c ON c.user_id = o.customer_id
      SET r.status = 'available'
    WHERE c.email LIKE '%@tests.invalid'
      AND o.status NOT IN ('delivered', 'cancelled') AND r.status = 'busy';
-  DELETE o FROM orders o JOIN customers c ON c.customer_id = o.customer_id
+  DELETE o FROM orders o JOIN users c ON c.user_id = o.customer_id
    WHERE c.email LIKE '%@tests.invalid';              -- items, history, payments, reviews cascade
   DELETE FROM promotions  WHERE code LIKE 'TST\_%';
   DELETE FROM restaurants WHERE name LIKE 'TST %';     -- menu_items cascade
   DELETE FROM riders      WHERE full_name LIKE 'TST %';
-  DELETE FROM customers   WHERE email LIKE '%@tests.invalid';   -- addresses cascade
+  DELETE FROM users       WHERE email LIKE '%@tests.invalid';   -- addresses cascade
 END $$
 
 DELIMITER ;
@@ -72,32 +72,37 @@ CREATE TEMPORARY TABLE tst_results (
   n INT AUTO_INCREMENT PRIMARY KEY, test_name VARCHAR(80), expected VARCHAR(200),
   actual VARCHAR(200), result CHAR(4));
 
-INSERT INTO customers (full_name, email, phone) VALUES ('TST Customer', 'po.customer@tests.invalid', '+1-555-000-0001');
+INSERT INTO users (full_name, email, phone, role) VALUES ('TST Customer', 'po.customer@tests.invalid', '+1-555-000-0001', 'customer');
 SET @c = LAST_INSERT_ID();
 INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '1 Test Street', 'Test Area', 31.900000, 74.700000, TRUE);
 SET @a = LAST_INSERT_ID();
 
 -- Open 24h (opens = closes), minimum order 10.00.
-INSERT INTO restaurants (name, cuisine, area, lat, lng, opens_at, closes_at, min_order)
-VALUES ('TST Open Kitchen', 'Test', 'Test Area', 31.905000, 74.705000, '00:00', '00:00', 10.00);
+INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
+VALUES ('TST Open Kitchen', 'Test Area', 31.905000, 74.705000, '00:00', '00:00', 10.00);
 SET @r_open = LAST_INSERT_ID();
 
 -- Opens 1h from now, closes 2h from now -> closed right now, whatever the clock says.
-INSERT INTO restaurants (name, cuisine, area, lat, lng, opens_at, closes_at, min_order)
-VALUES ('TST Closed Kitchen', 'Test', 'Test Area', 31.905000, 74.705000,
+INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
+VALUES ('TST Closed Kitchen', 'Test Area', 31.905000, 74.705000,
         SEC_TO_TIME(MOD(TIME_TO_SEC(CURTIME()) + 3600, 86400)),
         SEC_TO_TIME(MOD(TIME_TO_SEC(CURTIME()) + 7200, 86400)), 0.00);
 SET @r_closed = LAST_INSERT_ID();
 
-INSERT INTO menu_items (restaurant_id, name, category, price, is_available) VALUES (@r_open, 'TST Main', 'main', 8.00, TRUE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Main', 1, 8.00, TRUE);
 SET @i_main = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category, price, is_available) VALUES (@r_open, 'TST Side', 'side', 3.00, TRUE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Side', 2, 3.00, TRUE);
 SET @i_side = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category, price, is_available) VALUES (@r_open, 'TST Sold Out', 'main', 5.00, FALSE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Sold Out', 1, 5.00, FALSE);
 SET @i_off = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category, price, is_available) VALUES (@r_closed, 'TST Other Main', 'main', 9.00, TRUE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_closed, 'TST Other Main', 1, 9.00, TRUE);
 SET @i_other = LAST_INSERT_ID();
+
+-- a staff account (not a customer) to prove place_order checks the role
+INSERT INTO users (full_name, email, password_hash, role)
+VALUES ('TST Admin', 'po.admin@tests.invalid', REPEAT('x', 60), 'admin');
+SET @u_admin = LAST_INSERT_ID();
 
 INSERT INTO promotions (code, restaurant_id, discount_type, discount_value, max_discount, min_order, valid_from, valid_to, usage_limit, times_used)
 VALUES ('TST_OK',      @r_open, 'percent', 10, 5.00, 0.00, NOW() - INTERVAL 1 DAY,  NOW() + INTERVAL 30 DAY, NULL, 0),
@@ -130,6 +135,10 @@ CALL tst_check('T1d card payment recorded as paid',
 CALL tst_check('T1e promo usage incremented to 1',
   (SELECT times_used = 1 FROM promotions WHERE code = 'TST_OK'),
   (SELECT CONCAT('times_used=', times_used) FROM promotions WHERE code = 'TST_OK'));
+CALL tst_check('T1g promo_redemption row written for the order',
+  (SELECT COUNT(*) = 1 FROM promo_redemption r JOIN promotions p ON p.promo_id = r.promo_id
+    WHERE r.order_id = @o1 AND p.code = 'TST_OK'),
+  (SELECT CONCAT(COUNT(*), ' redemption row(s)') FROM promo_redemption WHERE order_id = @o1));
 CALL tst_check('T1f trigger wrote history NULL -> placed',
   (SELECT COUNT(*) = 1 AND MAX(old_status IS NULL AND new_status = 'placed') FROM order_status_history WHERE order_id = @o1),
   (SELECT CONCAT(COUNT(*), ' history row(s)') FROM order_status_history WHERE order_id = @o1));
@@ -160,10 +169,18 @@ CALL tst_expect('T6b single-use promo: second use refused',
 CALL tst_expect('T7 below min order (3.00 < 10.00)',
   'CALL place_order(@c, @r_open, @a, @cart_small, NULL, ''card'', @ox)', 'below the restaurant minimum');
 
--- T8 atomicity: the 5 failed calls left nothing behind
+-- T9 only a customer can order (orders.customer_id references users; the FK
+--    cannot check the role, so place_order does)
+CALL tst_expect('T9 a non-customer user cannot place an order',
+  'CALL place_order(@u_admin, @r_open, @a, @cart_ok, NULL, ''card'', @ox)', 'Customer not found');
+
+-- T8 atomicity: the 6 failed calls left nothing behind
 CALL tst_check('T8a only the 2 successful orders exist',
   (SELECT COUNT(*) = 2 FROM orders WHERE customer_id = @c),
   (SELECT CONCAT(COUNT(*), ' orders for test customer') FROM orders WHERE customer_id = @c));
+CALL tst_check('T8c exactly 2 redemptions (no redemption for failed calls)',
+  (SELECT COUNT(*) = 2 FROM promo_redemption r JOIN orders o ON o.order_id = r.order_id WHERE o.customer_id = @c),
+  (SELECT CONCAT(COUNT(*), ' redemption(s)') FROM promo_redemption r JOIN orders o ON o.order_id = r.order_id WHERE o.customer_id = @c));
 CALL tst_check('T8b failed promo attempts did not consume uses',
   (SELECT SUM(IF(code = 'TST_OK', times_used = 1, 0)) + SUM(IF(code = 'TST_ONCE', times_used = 1, 0))
         + SUM(IF(code = 'TST_EXPIRED', times_used = 0, 0)) = 3 FROM promotions WHERE code LIKE 'TST\_%'),

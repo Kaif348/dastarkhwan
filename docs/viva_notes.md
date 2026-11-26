@@ -41,6 +41,9 @@ the server read it from there, and the repo only holds a placeholder template.
 `menu_items`, `riders`, `promotions`, `orders`, `order_items`,
 `order_status_history`, `payments`, `reviews`. Also a separate `indexes.sql` with
 performance indexes that is **not** applied yet.
+_(Current schema: **16 tables**. `customers` was merged into `users`, and `cuisine`,
+`restaurant_cuisine`, `menu_category` and `promo_redemption` were added. See the D30 section at
+the end and `docs/er_diagram.md`.)_
 
 **Why:**
 - **InnoDB** gives transactions, row-level locking and enforced foreign keys.
@@ -692,8 +695,8 @@ above tell the story; these cards are for quick revision.
   1. EXIT handler: ROLLBACK + RESIGNAL.
   2. Argument checks.
   3. START TRANSACTION.
-  4. Restaurant exists, is active and is open.
-  5. The address belongs to the customer.
+  4. The buyer is a users row with role `customer` (an FK can't check the role; D30, test T9).
+  5. Restaurant exists, is active and is open. The address belongs to the customer.
   6. `JSON_TABLE` → temp cart.
   7. Items belong to this restaurant.
   8. Items are available.
@@ -701,7 +704,9 @@ above tell the story; these cards are for quick revision.
   10. Minimum order.
   11. `check_promo` + `times_used + 1`.
   12. Distance, fee, ETA.
-  13. INSERT the order (trigger writes history), the items (price snapshot) and the payment.
+  13. INSERT the order (trigger writes history). Read `LAST_INSERT_ID()` at once, then
+      INSERT the **`promo_redemption`** row (if a promo was used), the items (price
+      snapshot) and the payment.
   14. COMMIT.
 - **Q:** *What happens to `times_used` if the INSERT into order_items fails after the promo was counted?* **A:** The EXIT handler runs ROLLBACK, which undoes *every* change in the transaction, including the `times_used` increment. Test T8b checks that failed calls consumed no promo uses.
 
@@ -854,20 +859,20 @@ _All skip their logic when `@loading_history = 1`, the session-only bulk-load by
 
 | Query | Before | After | Speed-up |
 |---|---|---|---|
-| Live board (Q4) | 57.9 ms | 0.31 ms | ~185× |
-| Cancelled last week (Q5) | 45.0 ms | 1.3 ms | ~34× |
-| Orders per hour (Q3) | 39.4 ms | 5.1 ms | ~8× |
-| Restaurant dashboard (Q1) | 3.6 ms | 1.5 ms | 2.4× (the FK index already helped) |
-| Riders (Q7), menu (Q6) | | | ~1.1–1.2×, i.e. no real gain (small or unselective) |
+| Live board (Q4) | 44.9 ms | 0.27 ms | ~168× |
+| Cancelled last week (Q5) | 37.5 ms | 0.72 ms | ~52× |
+| Orders per hour (Q3) | 35.3 ms | 2.6 ms | ~13× |
+| Restaurant dashboard (Q1) | 0.91 ms | 0.60 ms | 1.5× (the FK index already helped) |
+| Riders (Q7), menu (Q6) | | | 0.9–1.3×, i.e. no real gain (small or unselective) |
 
-_Timings vary between runs (a run on another day gave Q4 27.9 → 0.18 ms); the ratios are what matter._
+_Timings vary between runs (other runs gave Q4 27.9 → 0.18 ms and 57.9 → 0.31 ms); the ratios matter, and Q4 is always over 100×._
 
 **Examiner Q:** *Why didn't the index on `riders.status` help?*
 **A:** **Selectivity.** About 85% of riders are `available`, so the index points to
 almost every row. MySQL then follows about 300 index entries back to the table, which is
-barely cheaper than scanning 350 rows directly. Indexes pay off when
+no cheaper than scanning 350 rows directly (the last run was even slightly slower, 0.9×). Indexes pay off when
 a filter keeps a *small fraction* of a *large* table: `status IN (active…)` keeps about 5 of
-100,000 orders, which gives the ~185× gain.
+100,000 orders, which gives the >100× gain.
 
 **Examiner Q2:** *Composite index `(restaurant_id, placed_at)`: would `(placed_at, restaurant_id)` work as well?*
 **A:** No. A B-tree index is sorted by its first column, then the second. With
@@ -947,3 +952,77 @@ positions when each order was generated. An UPDATE would move the restaurants bu
 100,000 orders claiming distances and delivery times that no longer match the map, and the
 ETA model would then learn from inconsistent data. The generator is seeded, so
 regenerating is cheap and reproducible, and keeps every derived number consistent.
+
+---
+
+## Change 2026-11-26: 16 tables (D30): one `users` table, cuisine M:N, menu_category, promo_redemption
+
+**What:** the schema now has the brief's 16 tables:
+- **`users`** now also holds customers (role `customer`). The `customers` table is gone.
+  `orders.customer_id` and `addresses.customer_id` reference `users(user_id)`.
+- **`cuisine`** (lookup) + **`restaurant_cuisine`** (M:N, composite PK
+  `(restaurant_id, cuisine_id)`, `is_primary`). This replaces `restaurants.cuisine`.
+  Example: Mccarty's Tandoor = South Asian (primary) + BBQ.
+- **`menu_category`** (lookup: main/side/drink/dessert with label and sort order).
+  `menu_items.category_id` is an FK to it and replaces the old ENUM.
+- **`promo_redemption`** (`order_id` UNIQUE), written by `place_order` in the order's
+  transaction. It replaces `orders.promo_id`.
+
+**Why:** each one fixes a normalization smell (`docs/normalization.md`):
+- A cuisine *list* in one column is a repeating group (1NF). As an M:N table, "all BBQ places"
+  is a plain join or EXISTS.
+- A category ENUM hides a label and an order. As a lookup table they are data, and renaming
+  "Sides" is one UPDATE.
+- A promo use is an event of its own. UNIQUE `order_id` makes "at most one promo per order"
+  a constraint, not a convention.
+- One `users` row per person: email is unique across all roles, and the name is stored once.
+
+**How:**
+1. `schema.sql`: 16 CREATE TABLEs in FK order. `menu_category` gets its 4 fixed rows in the
+   schema (it's reference data, not generated data). The old `customers` is still in the
+   DROP list, so an old database upgrades cleanly.
+2. Generator: customers are `users` rows with `password_hash` NULL (no login). The second
+   cuisine is decided by the name suffix ("Shawarma Spot" → Middle Eastern), with **no random
+   numbers**, so the seed-42 data stayed byte-for-byte the same (same 5,854 rules, same MAE 4.46).
+3. `place_order`: new step "buyer must be a customer" and the `promo_redemption` INSERT.
+   `check_promo` unchanged.
+4. Views: a helper view `v_restaurant_cuisines` flattens the M:N into "South Asian, BBQ"
+   (GROUP_CONCAT, primary first). `v_restaurant_menu` and `v_top_items` join `menu_category`.
+   `v_active_orders` joins `users`.
+5. API: `?cuisine=` is an EXISTS over `restaurant_cuisine` (it finds a restaurant by its second
+   cuisine too). `/filters` lists `cuisine` rows. `GET /api/menu-categories` feeds the
+   owner's dropdown. Owner CRUD maps the category name to `category_id`. Order detail reads
+   the promo code via `promo_redemption`. The token's `customer_id` = the user's own `user_id`.
+6. React: the restaurant cards show all cuisines. Menu headings come from `menu_category.label`.
+   The owner's category dropdown loads from the API.
+7. Tests: place_order **19/19** (new T1g redemption written, T8c no redemption on failure,
+   T9 non-customer refused). Smoke **93/93** (secondary-cuisine filter, category lookup,
+   unknown category → 400). Realism checks: `times_used` = number of redemptions, and
+   discount > 0 ⇔ a redemption exists (both 0 bad rows).
+
+**Two bugs met on the way (good viva stories):**
+- The generator deactivated a few restaurants by **tuple position** (`r[9] = False`).
+  Removing the `cuisine` column shifted `is_active` to position 8, so the code overwrote
+  `created_at` and MySQL refused it (ERROR 1292, datetime '0'). Fixed with a named constant
+  `R_IS_ACTIVE`. Lesson: positional data breaks silently when columns move.
+- A smoke test had `WHERE o.customer_id = (SELECT customer_id FROM users WHERE email = …)`.
+  After the merge, `users` has no `customer_id`, but **MySQL raised no error**: inside the
+  subquery the name resolved to the *outer* `o.customer_id`. The condition became
+  `o.customer_id = o.customer_id`, always true, and the test reviewed a stranger's order
+  (404). Fixed to `SELECT user_id`. Lesson: always qualify columns in subqueries.
+
+**Examiner Q:** *With one `users` table, what stops an owner's user_id being stored as an order's customer?*
+**A:** Not the foreign key. `orders.customer_id → users(user_id)` only proves that the user
+*exists*, not that it is a customer. A CHECK can't look at another table either. So the
+rule is enforced where orders are created: `place_order` step 1b SIGNALs
+'Customer not found' unless `role = 'customer'` (test T9). Because customer_role can only
+create orders through that procedure (no INSERT on `orders`), there is no other path. The
+old two-table design got this guarantee from the FK for free. That is the trade-off
+recorded in DECISIONS D30.
+
+**Examiner Q2:** *Why keep `promotions.times_used` if you can COUNT the redemptions?*
+**A:** It's a counter cache for the usage-limit check under concurrency. `check_promo` locks
+the one promo row `FOR UPDATE` and compares `times_used < usage_limit`. That's cheap, and
+the lock serializes two customers racing for the last use. `place_order` inserts the
+redemption and increments the counter in the same transaction, so they can't drift. The
+realism check proves it: `bad_times_used = 0`.

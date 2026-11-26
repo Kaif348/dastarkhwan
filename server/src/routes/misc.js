@@ -39,14 +39,15 @@ router.get('/recommendations', async (req, res) => {
     .split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
   if (ids.length === 0) return res.json([]);
   const rows = await query(
-    `SELECT m.item_id, m.name, m.category, m.price,
+    `SELECT m.item_id, m.name, mc.name AS category, m.price,
             MAX(a.confidence) AS confidence, MAX(a.lift) AS lift
        FROM item_association a
        JOIN menu_items m ON m.item_id = a.associated_item_id
+       JOIN menu_category mc ON mc.category_id = m.category_id
       WHERE a.item_id IN (?)
         AND a.associated_item_id NOT IN (?)
         AND m.is_available
-      GROUP BY m.item_id, m.name, m.category, m.price
+      GROUP BY m.item_id, m.name, mc.name, m.price
       ORDER BY confidence DESC
       LIMIT 5`,
     [ids, ids]     // mysql2 expands an array into  ?, ?, ?
@@ -76,6 +77,11 @@ router.get('/addresses', authenticate, requireRole('customer'), async (req, res)
     [req.user.customer_id]
   );
   res.json(rows.map((a) => ({ ...a, is_default: Boolean(a.is_default) })));
+});
+
+// GET /api/menu-categories -> the menu_category lookup table (public), for dropdowns
+router.get('/menu-categories', async (req, res) => {
+  res.json(await query('SELECT name, label FROM menu_category ORDER BY sort_order'));
 });
 
 module.exports = router;

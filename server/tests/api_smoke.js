@@ -49,7 +49,15 @@ async function main() {
   const area = filters.data.areas[0];
   const fl = await call('filter by area + cuisine', 'GET', `/api/restaurants?area=${encodeURIComponent(area)}&cuisine=Pizza`,
     { note: (d) => `${d.length} rows` });
-  check('filter really applied', fl.data.every((r) => r.area === area && r.cuisine === 'Pizza'), `${area} / Pizza`);
+  check('filter really applied', fl.data.every((r) => r.area === area && r.cuisines.split(', ').includes('Pizza')), `${area} / Pizza`);
+  // M:N: "Fast Food" is only ever a SECOND cuisine (Burgers, Slice House, Noodle Bar ...),
+  // so every match must have another primary cuisine.
+  const ff = await call('filter by secondary cuisine (M:N)', 'GET', '/api/restaurants?cuisine=Fast%20Food',
+    { note: (d) => `${d.length} rows, e.g. ${d[0]?.name}: ${d[0]?.cuisines}` });
+  check('secondary cuisine found via restaurant_cuisine', ff.data.length > 0
+    && ff.data.every((r) => r.cuisine !== 'Fast Food' && r.cuisines.includes('Fast Food')));
+  await call('menu categories (lookup table)', 'GET', '/api/menu-categories',
+    { note: (d) => d.map((c) => `${c.name}=${c.label}`).join(', ') });
   const rest = await call('restaurant detail + menu', 'GET', `/api/restaurants/${rid}`,
     { note: (d) => `${d.name}: ${d.menu.length} items, open=${d.is_open}` });
   // search for the first word of the demo restaurant's name (e.g. "Khan" from "Khan's Grill")
@@ -130,7 +138,7 @@ async function main() {
   await call('review cancelled order -> 400 (trigger)', 'POST', `/api/orders/${oid}/review`, { token: cust, body: { rating: 5 }, expect: 400 });
   const [old] = await query(
     `SELECT o.order_id FROM orders o LEFT JOIN reviews r ON r.order_id = o.order_id
-      WHERE o.customer_id = (SELECT customer_id FROM users WHERE email = 'customer@demo.test')
+      WHERE o.customer_id = (SELECT user_id FROM users WHERE email = 'customer@demo.test')
         AND o.status = 'delivered' AND r.review_id IS NULL ORDER BY o.order_id DESC LIMIT 1`);
   created.reviewOrder = old.order_id;
   await call('review delivered order', 'POST', `/api/orders/${old.order_id}/review`, { token: cust, body: { rating: 4, comment: 'smoke test' }, expect: 201 });
@@ -144,6 +152,10 @@ async function main() {
   created.menuItems.push(mi.data?.item_id);
   await call('update menu item', 'PUT', `/api/owner/menu-items/${mi.data.item_id}`, {
     token: owner, body: { price: 11.5, is_available: false }, note: (d) => `price ${d.price}, available ${d.is_available}` });
+  const moved = await call('change category (name -> category_id)', 'PUT', `/api/owner/menu-items/${mi.data.item_id}`, {
+    token: owner, body: { category: 'side' }, note: (d) => `category ${d.category}` });
+  check('category stored via menu_category', moved.data?.category === 'side');
+  await call('unknown category -> 400', 'POST', '/api/owner/menu-items', { token: owner, body: { name: 'x', category: 'snack', price: 2 }, expect: 400 });
   await call('invalid price -> 400', 'POST', '/api/owner/menu-items', { token: owner, body: { name: 'x', category: 'main', price: -1 }, expect: 400 });
   await call("other restaurant's item -> 404", 'PUT', `/api/owner/menu-items/${foreign.item_id}`, { token: owner, body: { price: 1 }, expect: 404 });
   await call('delete menu item', 'DELETE', `/api/owner/menu-items/${mi.data.item_id}`, { token: owner, expect: 204 });
@@ -184,9 +196,9 @@ async function cleanup() {
   for (const id of created.menuItems.filter(Boolean)) await query('DELETE FROM menu_items WHERE item_id = ?', [id]);
   for (const id of created.orders.filter(Boolean)) await query('DELETE FROM orders WHERE order_id = ?', [id]);
   for (const id of created.customers.filter(Boolean)) {
-    await query('DELETE FROM users WHERE customer_id = ?', [id]);
+    // a customer is a users row; their addresses cascade, their orders must go first
     await query('DELETE FROM orders WHERE customer_id = ?', [id]);
-    await query('DELETE FROM customers WHERE customer_id = ?', [id]);
+    await query("DELETE FROM users WHERE user_id = ? AND role = 'customer'", [id]);
   }
 }
 

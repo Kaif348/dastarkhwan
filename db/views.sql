@@ -11,16 +11,32 @@
 USE food_delivery;
 
 -- -----------------------------------------------------------------------------
+-- v_restaurant_cuisines: one row per restaurant, flattening the M:N
+-- restaurant_cuisine table: its primary cuisine, and all cuisines as one string
+-- ("South Asian, BBQ"; primary first). Used by the views below and by the API.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_restaurant_cuisines AS
+SELECT rc.restaurant_id,
+       MAX(IF(rc.is_primary, c.name, NULL))                                   AS primary_cuisine,
+       GROUP_CONCAT(c.name ORDER BY rc.is_primary DESC, c.name SEPARATOR ', ') AS cuisines
+  FROM restaurant_cuisine rc
+  JOIN cuisine c ON c.cuisine_id = rc.cuisine_id
+ GROUP BY rc.restaurant_id;
+
+-- -----------------------------------------------------------------------------
 -- v_restaurant_menu: what a customer browses. One row per menu item, with the
 -- restaurant's details and whether it is open right now.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_restaurant_menu AS
-SELECT r.restaurant_id, r.name AS restaurant_name, r.cuisine, r.area,
+SELECT r.restaurant_id, r.name AS restaurant_name, rcs.cuisines, r.area,
        r.rating_avg, r.min_order,
        fn_is_open(r.opens_at, r.closes_at, CURTIME()) AS is_open_now,
-       m.item_id, m.name AS item_name, m.category, m.price, m.is_available
+       m.item_id, m.name AS item_name, mc.name AS category, mc.label AS category_label,
+       m.price, m.is_available
   FROM restaurants r
-  JOIN menu_items m ON m.restaurant_id = r.restaurant_id
+  JOIN v_restaurant_cuisines rcs ON rcs.restaurant_id = r.restaurant_id
+  JOIN menu_items m     ON m.restaurant_id = r.restaurant_id
+  JOIN menu_category mc ON mc.category_id = m.category_id
  WHERE r.is_active;
 
 -- -----------------------------------------------------------------------------
@@ -35,7 +51,7 @@ SELECT o.order_id, o.status, o.placed_at,
        o.total, o.distance_km, o.predicted_minutes, o.estimated_minutes
   FROM orders o
   JOIN restaurants r  ON r.restaurant_id = o.restaurant_id
-  JOIN customers c    ON c.customer_id = o.customer_id
+  JOIN users c        ON c.user_id = o.customer_id          -- the customer (role 'customer')
   JOIN addresses a    ON a.address_id = o.address_id
   LEFT JOIN riders rd ON rd.rider_id = o.rider_id
  WHERE o.status IN ('placed', 'accepted', 'preparing', 'ready', 'picked_up');
@@ -69,7 +85,7 @@ SELECT HOUR(placed_at)                                  AS hour_of_day,
 -- v_top_items: best-selling items (delivered orders), ranked by units sold.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_top_items AS
-SELECT m.item_id, m.name AS item_name, m.category,
+SELECT m.item_id, m.name AS item_name, mc.name AS category,
        r.restaurant_id, r.name AS restaurant_name,
        SUM(oi.quantity)                           AS units_sold,
        ROUND(SUM(oi.quantity * oi.unit_price), 2) AS revenue,
@@ -77,15 +93,16 @@ SELECT m.item_id, m.name AS item_name, m.category,
   FROM order_items oi
   JOIN orders o      ON o.order_id = oi.order_id AND o.status = 'delivered'
   JOIN menu_items m  ON m.item_id = oi.item_id
+  JOIN menu_category mc ON mc.category_id = m.category_id
   JOIN restaurants r ON r.restaurant_id = m.restaurant_id
- GROUP BY m.item_id, m.name, m.category, r.restaurant_id, r.name;
+ GROUP BY m.item_id, m.name, mc.name, r.restaurant_id, r.name;
 
 -- -----------------------------------------------------------------------------
 -- v_restaurant_performance: one row per restaurant with KPIs and its RANK by
 -- revenue WITHIN ITS AREA (RANK() ... PARTITION BY area).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_restaurant_performance AS
-SELECT r.restaurant_id, r.name, r.area, r.cuisine,
+SELECT r.restaurant_id, r.name, r.area, rcs.primary_cuisine AS cuisine,
        COUNT(o.order_id)                                   AS orders,
        SUM(o.status = 'delivered')                         AS delivered_orders,
        ROUND(SUM(IF(o.status = 'delivered', o.total, 0)), 2) AS revenue,
@@ -95,8 +112,9 @@ SELECT r.restaurant_id, r.name, r.area, r.cuisine,
        RANK() OVER (PARTITION BY r.area
                     ORDER BY SUM(IF(o.status = 'delivered', o.total, 0)) DESC) AS area_rank
   FROM restaurants r
+  JOIN v_restaurant_cuisines rcs ON rcs.restaurant_id = r.restaurant_id
   LEFT JOIN orders o ON o.restaurant_id = r.restaurant_id
- GROUP BY r.restaurant_id, r.name, r.area, r.cuisine, r.rating_avg, r.rating_count;
+ GROUP BY r.restaurant_id, r.name, r.area, rcs.primary_cuisine, r.rating_avg, r.rating_count;
 
 -- -----------------------------------------------------------------------------
 -- v_kpi_summary: the headline numbers, one row.

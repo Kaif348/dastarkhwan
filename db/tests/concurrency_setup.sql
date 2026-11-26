@@ -15,15 +15,15 @@ USE food_delivery;
 
 SOURCE db/tests/concurrency_cleanup.sql
 
-INSERT INTO customers (full_name, email, phone) VALUES ('TST Concurrency', 'cc.customer@tests.invalid', '+1-555-000-0010');
+INSERT INTO users (full_name, email, phone, role) VALUES ('TST Concurrency', 'cc.customer@tests.invalid', '+1-555-000-0010', 'customer');
 SET @c = LAST_INSERT_ID();
 INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '3 Test Street', 'Test Area', 32.000000, 74.800000, TRUE);
 SET @a = LAST_INSERT_ID();
-INSERT INTO restaurants (name, cuisine, area, lat, lng, opens_at, closes_at, min_order)
-VALUES ('TST Concurrency Kitchen', 'Test', 'Test Area', 32.005000, 74.805000, '00:00', '00:00', 0.00);
+INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
+VALUES ('TST Concurrency Kitchen', 'Test Area', 32.005000, 74.805000, '00:00', '00:00', 0.00);
 SET @r = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category, price) VALUES (@r, 'TST Meal', 'main', 10.00);
+INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TST Meal', 1, 10.00);
 SET @cart = JSON_ARRAY(JSON_OBJECT('item_id', LAST_INSERT_ID()));
 
 INSERT INTO riders (full_name, phone, vehicle, status, lat, lng) VALUES

@@ -34,3 +34,29 @@ it. Each entry: **decision**, then **why**.
 | D3 | B | `server/.env` did not exist, so it was generated from `db/local.cnf` by a script and a random `JWT_SECRET` was added. No value was printed. | The brief says credentials live there. Generating the file keeps both files in sync without exposing the password. |
 | D28 | fix | **Status `confirmed` renamed to `accepted`** (requested 2026-11-26). The three status ENUMs are now exactly `('placed','accepted','preparing','ready','picked_up','delivered','cancelled')`. Changed: schema, triggers, `assign_rider`, `v_active_orders`, benchmark Q4, owner/rider API, React labels/timeline/buttons, generator, SQL/API/E2E tests, ER diagram, viva notes. The owner API no longer accepts `confirmed` (400). Rebuilt from an empty schema. All suites pass, plus two new guard tests (trigger X7, smoke "old word"). | The brief names the step `accepted`. One word end to end removes the D5 translation layer. A rebuild is safe because all data is seeded and reproducible. |
 | D29 | fix | **Real areas.** The 12 invented areas around an arbitrary city are replaced by 8 real ones: F-7, F-10, G-9, G-11, I-8, E-11, Blue Area (Islamabad) and Saddar (Rawalpindi), with approximate real centres in one shared file, `data/areas.json`. Points are drawn around the centre (σ ≈ 0.65 km) and clamped to lat 33.55–33.75, lng 72.95–73.15. The data was **regenerated with the same seed**, not patched with UPDATE. The API's area list now comes from that file: `/restaurants/filters` returns the 8 names in a fixed order, unknown areas get 400, and register/rider-location coordinates outside the box get 400. React's dropdowns read `/filters`, so they needed no change. New check `data/check_areas.py` (in `rebuild_all --test`). The area name is `Saddar (Rawalpindi)` exactly as requested. | Each order's `distance_km`, delivery fee, estimate and actual minutes were computed from the coordinates when the data was generated. Moving coordinates with UPDATE would leave 100k orders inconsistent with their own distances. Regenerating keeps every derived number honest. The shifted random stream changed restaurant names (demo restaurant is now Mccarty's Tandoor), the rule count (5,854) and the ML scores (GBR MAE 4.46). Test fixtures stay in "Test Area" at ~31.9, 74.7 on purpose: ~250 km from the city, so `assign_rider` tests can only pick the test riders. Saddar is ~10 km from the Islamabad sectors, so its customers mostly order locally, which is realistic. |
+| D30 | fix | **16 tables, as requested on 2026-11-26.** Added `cuisine`, `restaurant_cuisine` (M:N, composite PK, `is_primary`), `menu_category` (`menu_items.category_id` FK) and `promo_redemption` (`order_id` UNIQUE, written inside `place_order`). Removed the columns they replace: `restaurants.cuisine`, `menu_items.category` (ENUM) and `orders.promo_id`. **Merged `customers` into `users`** (one row per person, with `role`). The new tables use the exact singular names requested. The 12 existing tables keep their plural names: renaming them was not asked for and would touch every query. **Source note:** `docs/PROJECT_BRIEF.md` (the brief as saved) has no table list, so the definitions come from the 2026-11-26 request: 13 − `customers` + 4 = 16. | See "users vs customers" below. Other choices: the second cuisine is derived from the name suffix (no RNG), so the seed-42 data is unchanged. `menu_category` rows live in `schema.sql` (reference data). `times_used` is kept as a counter cache, verified against `COUNT(promo_redemption)`. The discount amount stays in `orders` (money snapshot), so it isn't copied into `promo_redemption`. |
+
+### D30 detail: why `users` and `customers` were separate, and why they are one table now
+
+**Why they were separate.** S0–S3 modelled the business before there were logins:
+`customers` was the person who orders (8,000 generated, none of whom log in).
+S4 then added `users` for authentication only: an email, a bcrypt hash and a role, linked to
+a customer, a restaurant (owner) or a rider. That gave three properties:
+1. The FK `orders.customer_id → customers` guaranteed **only customers can have orders**.
+2. Password hashes sat in a table that the reports never touch.
+3. Generated customers needed no fake login row.
+
+**Why merge (the brief's design).** One person = one row: name and email are stored once,
+and email is unique across all roles. There is one place to look up "who is this", and the
+table count matches the brief (16).
+
+**Does it break working features? No.** All suites still pass (place_order 19/19,
+triggers 47/47, roles 16/16, concurrency 2/2, smoke 93/93, E2E 26/26, render 13/13). So the
+brief's design was adopted. The trade-offs, and how each one is handled:
+
+| What the two-table design gave for free | How the single table handles it |
+|---|---|
+| FK guaranteed "an order's customer is a customer" | `place_order` checks `role = 'customer'` (SIGNAL 'Customer not found', test T9). `customer_role` has no INSERT on `orders` (role test), so the procedure is the only way to create an order. |
+| Customers without a login were natural | `password_hash` is NULL-able, and a CHECK allows NULL only for role `customer` (`chk_users_login`). Login treats a NULL hash like a wrong password (same 401). |
+| Hashes separated from profile data | Same as before in practice: `admin_role` already had SELECT on the whole database, and the API never returns `password_hash` (login deletes it before replying). Column-level grants could hide it from reporting roles later if needed. |
+| `orders.customer_id` named the table it referenced | The column keeps its name (it still means "the customer"), with a comment that it references `users.user_id`. The API token keeps `customer_id` (= `user_id` for customers), so the routes didn't change. |

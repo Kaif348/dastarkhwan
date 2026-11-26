@@ -39,7 +39,7 @@ CASES = {
     "customer_role": [
         ("browse the menu view", "SELECT restaurant_name, item_name, price FROM v_restaurant_menu LIMIT 2", True),
         ("check a promo via procedure", "CALL check_promo('WELCOME10', 38, 20.00, @p, @d)", True),
-        ("read other customers' data", "SELECT full_name, email FROM customers LIMIT 1", False),
+        ("read other customers' data (users table)", "SELECT full_name, email FROM users WHERE role = 'customer' LIMIT 1", False),
         ("insert an order directly (bypassing place_order)",
          "INSERT INTO orders (customer_id, restaurant_id, address_id, subtotal, total, distance_km, estimated_minutes) VALUES (1,1,1,1,1,1,1)", False),
     ],

@@ -75,7 +75,7 @@ def fresh_fixtures(conn) -> dict:
     run_sql_file(conn, CLEANUP_SQL)
     run_sql_file(conn, SETUP_SQL)
     with conn.cursor() as cur:
-        cur.execute("""SELECT o.order_id FROM orders o JOIN customers c ON c.customer_id = o.customer_id
+        cur.execute("""SELECT o.order_id FROM orders o JOIN users c ON c.user_id = o.customer_id
                         WHERE c.email = %s ORDER BY o.order_id""", (TEST_EMAIL,))
         orders = [r[0] for r in cur.fetchall()]
         cur.execute("SELECT full_name, rider_id FROM riders WHERE full_name IN ('TST Rider Near', 'TST Rider Far')")

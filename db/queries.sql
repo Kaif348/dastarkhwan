@@ -15,20 +15,22 @@ SELECT 'Q1: 4-table join - latest 5 delivered orders with customer, restaurant a
 SELECT o.order_id, c.full_name AS customer, r.name AS restaurant, rd.full_name AS rider,
        o.total, o.actual_minutes
   FROM orders o
-  JOIN customers c   ON c.customer_id = o.customer_id
+  JOIN users c       ON c.user_id = o.customer_id          -- the customer
   JOIN restaurants r ON r.restaurant_id = o.restaurant_id
   JOIN riders rd     ON rd.rider_id = o.rider_id
  WHERE o.status = 'delivered'
  ORDER BY o.placed_at DESC
  LIMIT 5;
 
-SELECT 'Q2: GROUP BY + HAVING - cuisines whose average rating is below 3.9 with 1000+ reviews' AS q;
-SELECT r.cuisine, COUNT(*) AS reviews, ROUND(AVG(v.rating), 2) AS avg_rating
+SELECT 'Q2: GROUP BY + HAVING over the M:N table - cuisines with 1000+ reviews, average rating below 4.0' AS q;
+-- A restaurant serving two cuisines counts its reviews under both (M:N).
+SELECT cu.name AS cuisine, COUNT(*) AS reviews, ROUND(AVG(v.rating), 2) AS avg_rating
   FROM reviews v
-  JOIN orders o      ON o.order_id = v.order_id
-  JOIN restaurants r ON r.restaurant_id = o.restaurant_id
- GROUP BY r.cuisine
-HAVING COUNT(*) >= 1000 AND AVG(v.rating) < 3.9
+  JOIN orders o              ON o.order_id = v.order_id
+  JOIN restaurant_cuisine rc ON rc.restaurant_id = o.restaurant_id
+  JOIN cuisine cu            ON cu.cuisine_id = rc.cuisine_id
+ GROUP BY cu.name
+HAVING COUNT(*) >= 1000 AND AVG(v.rating) < 4.0
  ORDER BY avg_rating;
 
 SELECT 'Q3: scalar subquery - restaurants whose average order value beats the platform average' AS q;
@@ -42,9 +44,10 @@ HAVING AVG(o.total) > (SELECT AVG(total) FROM orders WHERE status = 'delivered')
 
 SELECT 'Q4: correlated subquery - each customer''s most recent order (5 heaviest customers)' AS q;
 SELECT c.full_name,
-       (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.customer_id) AS orders,
-       (SELECT MAX(o.placed_at) FROM orders o WHERE o.customer_id = c.customer_id) AS last_order
-  FROM customers c
+       (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.user_id) AS orders,
+       (SELECT MAX(o.placed_at) FROM orders o WHERE o.customer_id = c.user_id) AS last_order
+  FROM users c
+ WHERE c.role = 'customer'
  ORDER BY orders DESC
  LIMIT 5;
 
@@ -97,10 +100,11 @@ SELECT sales_date, orders,
 
 SELECT 'Q10: EXISTS / NOT EXISTS - customers who ordered but never left a review' AS q;
 SELECT COUNT(*) AS customers_never_reviewed
-  FROM customers c
- WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.status = 'delivered')
+  FROM users c
+ WHERE c.role = 'customer'
+   AND EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.user_id AND o.status = 'delivered')
    AND NOT EXISTS (SELECT 1 FROM orders o JOIN reviews v ON v.order_id = o.order_id
-                    WHERE o.customer_id = c.customer_id);
+                    WHERE o.customer_id = c.user_id);
 
 SELECT 'Q11: multiple CTEs + NTILE - spending quartiles of customers' AS q;
 WITH spend AS (

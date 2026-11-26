@@ -18,7 +18,7 @@ router.get('/jobs', async (req, res) => {
                       pay.method AS payment_method, pay.status AS payment_status
                  FROM orders o
                  JOIN restaurants r ON r.restaurant_id = o.restaurant_id
-                 JOIN customers c   ON c.customer_id = o.customer_id
+                 JOIN users c       ON c.user_id = o.customer_id
                  JOIN addresses a   ON a.address_id = o.address_id
                  LEFT JOIN payments pay ON pay.order_id = o.order_id
                 WHERE o.rider_id = ?`;

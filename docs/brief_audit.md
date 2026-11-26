@@ -34,3 +34,13 @@ justified in DECISIONS; **Extra** = goes beyond the brief and does not contradic
 All other brief items (A, the B endpoint list and the SIGNAL→400 rule, C pages and 5 s
 polling, D owner and rider pages, E queries and dashboard, G models and metrics, H docs,
 the "When you return" section) match as written.
+
+## Update (later on 2026-11-26)
+
+| # | Item | Before | Now | Status | Ref |
+|---|---|---|---|---|---|
+| 23 | Areas | 12 invented areas around an arbitrary city | 8 real areas (F-7, F-10, G-9, G-11, I-8, E-11, Blue Area, Saddar (Rawalpindi)), all points in lat 33.55–33.75, lng 72.95–73.15 | **Fixed** | D29 |
+| 24 | Schema: 16 tables | 13 tables (separate `customers` + `users`) | 16: `users` (with role; customers merged in), `cuisine` + `restaurant_cuisine` (M:N), `menu_category` (FK from `menu_items.category_id`), `promo_redemption` (`order_id` UNIQUE, written in `place_order`). `docs/PROJECT_BRIEF.md` itself has no table list; the definitions come from the 2026-11-26 request | **Fixed** | D30 |
+| 25 | Table names | — | new tables use the requested singular names; the 12 existing tables keep their plural names | Kept (renaming was not asked for) | D30 |
+
+Row 5 (schema additions) and row 16 (`order_item` vs `order_items`) still apply.

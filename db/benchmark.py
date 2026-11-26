@@ -52,7 +52,7 @@ QUERIES = [
     ("Q6 Restaurant menu: available items by category",
      "idx_menu_items_restaurant_avail",
      """SELECT item_id, name, price FROM menu_items
-         WHERE restaurant_id = 38 AND is_available ORDER BY category"""),
+         WHERE restaurant_id = 22 AND is_available ORDER BY category_id"""),
     ("Q7 assign_rider candidates: available riders",
      "idx_riders_status",
      """SELECT rider_id, lat, lng FROM riders WHERE status = 'available'"""),

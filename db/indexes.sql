@@ -26,7 +26,7 @@ CREATE INDEX idx_orders_status_placed ON orders (status, placed_at);
 CREATE INDEX idx_riders_status ON riders (status);
 
 -- Q: show a restaurant's menu, only available items, grouped by category.
-CREATE INDEX idx_menu_items_restaurant_avail ON menu_items (restaurant_id, is_available, category);
+CREATE INDEX idx_menu_items_restaurant_avail ON menu_items (restaurant_id, is_available, category_id);
 
 -- Q: status timeline of one order, in time order.
 -- Covers the FK on order_id as well.
