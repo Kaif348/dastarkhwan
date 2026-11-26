@@ -30,6 +30,7 @@ Run every command from the project root (`concurrency_setup.sql` uses a relative
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | realism rules R1–R8 + money integrity |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order validations (16 checks) |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_triggers.sql` | lifecycle, history, rider, payment, rating triggers (43 checks) |
-| [db/tests/concurrency_assign_rider.md](db/tests/concurrency_assign_rider.md) | manual two-terminal locking test |
+| `python db/tests/concurrency_demo.py` | automated two-session `assign_rider` locking test (2 scenarios, PASS/FAIL, ~35 s) |
+| [db/tests/concurrency_assign_rider.md](db/tests/concurrency_assign_rider.md) | the same test done by hand in two terminals |
 
 _More sections will be added as each slice is completed._

@@ -258,3 +258,33 @@ at that moment. The two-terminal test shows B getting the next-nearest rider in 
 via `NEW` (delivered_at, actual_minutes). AFTER runs only once the change is final, so a
 history row is never written for an update that was rejected. Test X3 checks this: after
 two illegal updates there is still exactly one history row.
+
+### S3 addendum — one-command concurrency demo (`db/tests/concurrency_demo.py`)
+
+**What:** Automates the two-terminal test. It opens two PyMySQL connections (two
+separate MySQL sessions, with different `CONNECTION_ID()`s), runs session A in a
+background thread, and prints PASS/FAIL for each scenario.
+
+**How:**
+1. Resets the fixtures by running `concurrency_cleanup.sql` and then `concurrency_setup.sql`.
+   The script splits them into statements itself. `SOURCE` only exists in the mysql
+   client, so it is skipped.
+2. Thread A: `SET @assign_rider_sleep = 15; CALL assign_rider(o1)`. A holds its locks for 15 s.
+3. One second later, session B calls `assign_rider` on o2 (scenario 1) or on o1 (scenario 2).
+   Each call is timed.
+4. A third "control" connection checks the database afterwards: who holds which order,
+   and which riders are busy.
+
+**Result:**
+- **Scenario 1:** B got the Far rider in 0.07 s while A held the Near rider for 15.04 s.
+  SKIP LOCKED worked: B never waited.
+- **Scenario 2:** B was blocked for 14.17 s on A's order-row lock, then got
+  `ERROR 1644: Order … already has rider …`. The Far rider was never touched.
+- Cleanup left 0 riders busy.
+
+**Examiner Q:** *Why do the two sessions need separate connections? Couldn't two threads share one?*
+**A:** Locks, transactions and user variables such as `@assign_rider_sleep` belong to a
+**session**, and one connection is one session. Two threads on one connection would run
+their statements one after the other in the same session, inside the same transaction, so
+they could never block each other and nothing would be tested. A MySQL connection also
+can't be used by two threads at once.
