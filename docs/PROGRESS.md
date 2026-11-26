@@ -13,13 +13,17 @@ _Updated after every slice. Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Choices
 - D (S6): owner dashboard (Accept/Preparing/Ready), owner menu CRUD, rider jobs (Picked up/Delivered).
   **E2E checkpoint PASS 26/26** ([output](e2e_output.txt)); `npm run build` OK; headless-Chrome render check 12/12.
 
+- E (S7): 8 views, 4 roles + test users (role test 16/16, [output](roles_test_output.txt)), 12 demo queries ([output](queries_output.txt)),
+  admin API (smoke now **81/81**), admin dashboard with Recharts + promo management. Render check 13/13 ([output](ui_render_check.txt)).
+
 ## In progress
-- E (S7): views, roles, demo queries, admin API + dashboard
+- F (S8): frequently-bought-together rules (apriori)
 
 ## Remaining
-- F (S8) FBT rules · G (S9) ETA model + FastAPI · H (S10) docs
+- G (S9) ETA model + FastAPI · H (S10) docs
 
 ## Known issues
+- Role ASSIGNMENT (`db/roles_assign.sql`) needs ROLE_ADMIN: ERROR 1227 as fooddb_app. Run `db/admin_once.sql` once as a MySQL admin. Until then `test_roles.py` applies the same grants directly (D16); all 16 role checks pass either way.
 - `/api/recommendations` returns `[]` until S8 fills `item_association` (expected).
 - `/api/delivery-estimate` uses the formula fallback until S9 provides the ML service (expected).
 
@@ -29,6 +33,8 @@ mysql --defaults-extra-file=db/local.cnf < db/schema.sql
 python data/generate_data.py
 mysql --defaults-extra-file=db/local.cnf < db/procedures.sql
 mysql --defaults-extra-file=db/local.cnf < db/triggers.sql
+mysql --defaults-extra-file=db/local.cnf < db/views.sql
+python db/tests/test_roles.py                              # creates roles + test users, runs allowed/denied checks
 cd server && npm install && npm run seed && npm start      # API on :3000
 npm run test:smoke                                         # (in server/)
 npm run test:e2e                                           # (in server/) E2E checkpoint

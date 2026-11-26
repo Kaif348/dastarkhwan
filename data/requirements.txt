@@ -1,2 +1,3 @@
 PyMySQL==1.1.1
 Faker==37.1.0
+cryptography>=43  # PyMySQL needs it for MySQL 8 caching_sha2_password first login (db/tests/test_roles.py)

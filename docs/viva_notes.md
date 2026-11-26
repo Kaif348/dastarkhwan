@@ -447,3 +447,105 @@ API catches only that message and keeps the order accepted with `rider_id = NULL
 the next owner status change (Preparing or Ready), the API sees `rider_id IS NULL` and
 calls `assign_rider` again. A rider must exist before pickup anyway: the trigger rejects
 `picked_up` without one, so an order can never leave the restaurant unassigned.
+
+---
+
+## S7 — Views, roles, demo queries, admin API and dashboard
+
+### Views (`db/views.sql`)
+**What:** 8 views: the 7 from the brief plus `v_delivery_accuracy`. The admin API reads
+only these, and the roles grant access to them instead of the base tables.
+
+| View | What it shows | Technique |
+|------|---------------|-----------|
+| `v_restaurant_menu` | every menu item with its restaurant and `is_open_now` | 2-table join, stored function in a view |
+| `v_active_orders` | unfinished orders, minutes since placed, rider | 5-table join with LEFT JOIN (rider may be NULL) |
+| `v_daily_sales` | per day: orders, delivered, cancelled, cancel %, revenue, AOV | GROUP BY DATE, conditional aggregates `SUM(status='delivered')` |
+| `v_hourly_orders` | orders per hour + % of all | window over a group: `COUNT(*) / SUM(COUNT(*)) OVER ()` |
+| `v_top_items` | units and revenue per item, ranked | `RANK() OVER (ORDER BY SUM(qty) DESC)` |
+| `v_restaurant_performance` | per restaurant KPIs + **rank within its area** | `RANK() OVER (PARTITION BY area ORDER BY revenue DESC)` |
+| `v_kpi_summary` | one row: revenue, orders, AOV, cancel %, avg minutes | aggregates + scalar subquery |
+| `v_delivery_accuracy` | per day: actual vs formula vs model, MAE | `AVG(ABS(CAST(.. AS SIGNED) - ..))` (the S2 unsigned lesson) |
+
+**Why:** A view is a saved query. It hides join logic, puts each business definition
+(revenue, AOV, cancel rate) in **one** place, and works as a security boundary: you can
+grant SELECT on a view without granting the underlying tables.
+
+**How:** `CREATE OR REPLACE VIEW` (re-runnable). These are not materialised: MySQL
+merges or evaluates them at query time, so they're always up to date.
+`TRUE` comparisons such as `status = 'delivered'` evaluate to 1/0, so `SUM()` counts and
+`AVG()` gives a rate.
+
+**Examiner Q:** *What's the difference between RANK and ROW_NUMBER, and why does v_top_items use RANK?*
+**A:** With ties, `RANK()` gives equal values the same rank and skips the next (1, 2, 2, 4).
+`ROW_NUMBER()` always numbers 1, 2, 3, 4. In v_top_items, Margherita and Veggie Supreme
+both sold 3,546 units, so both are #2. That is fair for a "top sellers" list. Q8 in
+queries.sql uses `ROW_NUMBER()` because "top 3 per area" must return exactly 3 rows.
+
+### Roles (`db/roles.sql`, `roles_assign.sql`, `tests/test_roles.py`)
+**What:** `customer_role`, `owner_role`, `rider_role`, `admin_role` with minimal grants,
+one test user each (`fd_customer` …), and a test showing allowed and denied queries per
+role: **16/16** (`docs/roles_test_output.txt`).
+
+**Why:** This is least privilege. If an account leaks, the damage is limited to what
+that job needs.
+
+**How:**
+1. **customer:** SELECT on `v_restaurant_menu`, EXECUTE on `place_order` and
+   `check_promo`, INSERT on reviews. No base tables. It can create an order **only
+   through** `place_order`, because procedures run with their **definer's** rights
+   (`SQL SECURITY DEFINER`). A direct `INSERT INTO orders` is denied (1142).
+2. **owner:** views + menu_items, plus **column-level** grants:
+   `SELECT (order_id, restaurant_id, status, rider_id), UPDATE (status) ON orders`.
+   `UPDATE orders SET total = 0` is denied with 1143 (column denied).
+3. **rider:** `UPDATE (lat, lng) ON riders`, `UPDATE (status) ON orders`, nothing else.
+4. **admin:** SELECT on everything + write on promotions. No DELETE/DROP.
+5. Role assignment needs `ROLE_ADMIN` (see DECISIONS D16). The test falls back to
+   applying the identical GRANT lines to each user.
+
+**Examiner Q:** *The owner can UPDATE orders.status. What stops them from cancelling a delivered order?*
+**A:** The privilege system answers "*which columns* may you touch". The **trigger**
+answers "*which values* are legal". `trg_orders_bu` runs for every UPDATE, whoever sends
+it, and rejects delivered → cancelled. Privileges and triggers are two layers that
+complement each other.
+
+### Demo queries (`db/queries.sql`)
+**What:** 12 queries, with output in `docs/queries_output.txt`:
+- Q1: 4-table join
+- Q2: GROUP BY/HAVING
+- Q3: scalar subquery
+- Q4: correlated subquery
+- Q5: CTE
+- Q6: recursive CTE (calendar)
+- Q7: running revenue `SUM() OVER (ORDER BY … ROWS UNBOUNDED PRECEDING)`
+- Q8: top 3 restaurants per area (`ROW_NUMBER() OVER (PARTITION BY area …)`)
+- Q9: LAG day-over-day
+- Q10: EXISTS/NOT EXISTS
+- Q11: multiple CTEs + NTILE quartiles
+- Q12: self-join (items bought together)
+
+**Examiner Q:** *Why does Q8 need a CTE instead of `WHERE ROW_NUMBER() ... <= 3`?*
+**A:** Window functions are evaluated **after** WHERE and GROUP BY (logical order:
+FROM → WHERE → GROUP BY → HAVING → window → SELECT → ORDER BY), so WHERE can't see their
+result. The CTE computes `rn` first, and the outer query filters `WHERE rn <= 3`.
+
+### Admin API + dashboard
+- **API endpoints**, each a thin `SELECT * FROM v_…`:
+  - `/api/admin/kpis`
+  - `/sales-daily?days=`
+  - `/orders-hourly`
+  - `/top-restaurants`
+  - `/top-items`
+  - `/delivery-accuracy`
+  - CRUD `/promos`: a bad promo, e.g. percent > 100, is rejected by the schema's CHECK
+    constraint and returned as 400, and deleting a used promo returns 409 ("deactivate instead")
+- **Dashboard** (Recharts):
+  - 6 KPI cards
+  - revenue/day line
+  - orders/hour bar
+  - cancellation-rate line
+  - predicted vs actual line (ML model, formula, actual)
+  - top restaurants bar and top items table
+  - a 14/30/90-day switch
+- **Verified:** smoke test 81/81, and a headless render check found 8 chart surfaces and
+  all 32 bars.

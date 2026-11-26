@@ -62,7 +62,8 @@ pages = [
     ("owner  /owner", "/owner", owner, None, ["Incoming orders"]),
     ("owner  /owner/menu", "/owner/menu", owner, None, ["Menu", "Add item"]),
     ("rider  /rider", "/rider", rider, None, ["My jobs", "Recent"]),
-    ("admin  /admin", "/admin", admin, None, []),
+    ("admin  /admin", "/admin", admin, None, ["Admin dashboard", "Revenue (delivered)", "Orders by hour"]),
+    ("admin  /admin/promos", "/admin/promos", admin, None, ["Promotions", "WELCOME10"]),
 ]
 ok_all = True
 for name, to, auth, c, expect in pages:

@@ -139,6 +139,29 @@ async function main() {
   created.menuItems = [];
   await call('delete item with order history -> 409', 'DELETE', `/api/owner/menu-items/${main.item_id}`, { token: owner, expect: 409 });
 
+  console.log('\n=== admin (views) ===');
+  await call('admin endpoint as owner -> 403', 'GET', '/api/admin/kpis', { token: owner, expect: 403 });
+  await call('kpis (v_kpi_summary)', 'GET', '/api/admin/kpis', { token: admin,
+    note: (d) => `revenue ${d.revenue}, orders ${d.order_count}, AOV ${d.avg_order_value}, cancel ${d.cancellation_rate_pct}%, ${d.avg_delivery_minutes} min` });
+  await call('sales-daily (v_daily_sales)', 'GET', '/api/admin/sales-daily?days=14', { token: admin, note: (d) => `${d.length} days, last ${d.at(-1).sales_date}` });
+  await call('orders-hourly (v_hourly_orders)', 'GET', '/api/admin/orders-hourly', { token: admin, note: (d) => `${d.length} hours` });
+  await call('top-restaurants (v_restaurant_performance)', 'GET', '/api/admin/top-restaurants?limit=3', { token: admin,
+    note: (d) => d.map((r) => `${r.name} #${r.area_rank} in ${r.area}`).join('; ') });
+  await call('top-items (v_top_items)', 'GET', '/api/admin/top-items?limit=3', { token: admin, note: (d) => d.map((i) => i.item_name).join(', ') });
+  await call('delivery-accuracy (v_delivery_accuracy)', 'GET', '/api/admin/delivery-accuracy?days=7', { token: admin,
+    note: (d) => `${d.daily.length} days, overall MAE model ${d.overall.mae_model}` });
+  await call('list promos', 'GET', '/api/admin/promos', { token: admin, note: (d) => `${d.length} promos` });
+  const promo = await call('create promo', 'POST', '/api/admin/promos', { token: admin, expect: 201,
+    body: { code: `SMOKE${Date.now() % 100000}`, discount_type: 'percent', discount_value: 15, max_discount: 4, min_order: 10,
+            valid_from: '2026-01-01T00:00', valid_to: '2027-01-01T00:00', usage_limit: 50 },
+    note: (d) => `${d.code} id ${d.promo_id}` });
+  await call('bad promo (percent > 100) -> 400 (CHECK)', 'POST', '/api/admin/promos', { token: admin, expect: 400,
+    body: { code: 'BADPCT', discount_type: 'percent', discount_value: 150, valid_from: '2026-01-01', valid_to: '2027-01-01' } });
+  await call('update promo', 'PUT', `/api/admin/promos/${promo.data.promo_id}`, { token: admin, body: { is_active: false, discount_value: 20 },
+    note: (d) => `value ${d.discount_value}, active ${d.is_active}` });
+  await call('delete promo', 'DELETE', `/api/admin/promos/${promo.data.promo_id}`, { token: admin, expect: 204 });
+  await call('delete used promo -> 409', 'DELETE', '/api/admin/promos/1', { token: admin, expect: 409 });
+
   console.log('\n=== misc ===');
   await call('unknown route -> 404', 'GET', '/api/nope', { expect: 404 });
   await call('admin token works for /me', 'GET', '/api/me', { token: admin, note: (d) => d.role });

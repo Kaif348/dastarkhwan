@@ -16,6 +16,7 @@ app.use('/api/orders', require('./routes/orders').router);
 app.use('/api', require('./routes/misc'));               // estimate, recommendations, promos, addresses
 app.use('/api/owner', require('./routes/owner'));
 app.use('/api/rider', require('./routes/rider'));
+app.use('/api/admin', require('./routes/admin'));        // reports from db/views.sql + promo CRUD
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 app.use(errorHandler);           // must be last
