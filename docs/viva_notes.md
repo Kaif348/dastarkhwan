@@ -127,17 +127,19 @@ identical, so before/after timings compare the same data.
    history obeys the same rules `place_order` will enforce.
 8. Recomputes the `rating_avg` cache once, at the end of the load, then runs `ANALYZE TABLE`.
 
-**Results:**
+**Results** (current data, after the S4 rebuild with per-kitchen prep times; `docs/realism_checks_output.txt`):
 | Rule | Result |
 |------|--------|
-| R1 hours | peaks at 13:00 (9.8%) and 20:00 (12.0%); 04:00 = 0.2% |
-| R2 weekend | 686 orders/day on weekends vs 503 on weekdays (+36%) |
-| R3 popularity | top 10 restaurants (5%) = 45.0% of orders |
-| R4 cancellations | 5.75% overall; peak 6.87% vs off-peak 4.56% |
-| R5 promos | 20.6% of orders, average discount 2.71 |
-| R6 pairs | top pairs: Kebab Platter + Plain Naan, Burger + Fries, Biryani + Raita |
-| R7 distance | 0–2 km: 26.5 min → 8+ km: 49.4 min |
-| R8 ratings | on time 4.47★ → 20+ min late 2.20★ (61% are 1–2★) |
+| R1 hours | peaks at 13:00 (9.8%) and 20:00 (12.2%); 04:00 = 0.2% |
+| R2 weekend | 688 orders/day on weekends vs 498 on weekdays (+38%) |
+| R3 popularity | top 10 restaurants (5%) = 35.4% of orders |
+| R4 cancellations | 5.95% overall; peak 7.14% vs off-peak 4.68% |
+| R5 promos | 20.9% of orders, average discount 2.75 |
+| R6 pairs | top pairs: Margherita/Pepperoni Pizza + Garlic Bread, Kebab Platter + Naan, Burger + Fries |
+| R7 distance | 0–2 km: 26.4 min → 8+ km: 49.5 min |
+| R8 ratings | on time 4.40★ → 20+ min late 2.16★ (64% are 1–2★) |
+
+(The first S2 run, before the rebuild, gave the same patterns with slightly different numbers, e.g. top-10 share 45%.)
 
 Note: the formula estimate (`18 + 2.6 × km`) runs about 6 minutes optimistic. That
 is deliberate and realistic, and the ML slice can show a model doing better than
@@ -589,6 +591,13 @@ basket: support 0.021 with about 48 baskets. Confidence alone can't tell a patte
 luck. Fixed by requiring ≥ 10 co-occurring baskets. The top list is now the real pairs
 (Raita ⇒ Chicken Biryani, Onion Rings ⇒ Double Smash Burger, …).
 
+**Examiner Q:** *Why do some rules show confidence 1.00, and is that suspicious?*
+**A:** In this synthetic data a side such as Raita is only ever added alongside its own
+main, so every basket with Raita also has Biryani: P(Biryani | Raita) = 1. The rule
+in the *useful* direction (Biryani ⇒ Raita) has lower confidence, about 0.55, which is
+the realistic one. With real data you would expect fewer perfect rules. The 10-basket
+minimum makes sure each one is a repeated pattern, not a single order.
+
 ---
 
 ## S9 — Delivery-time model (`ml/train_eta.py`) + FastAPI service (`ml/eta_service/`)
@@ -647,9 +656,219 @@ noted in ml_results.md: `avg_prep_minutes` was computed by the generator from th
 history, including test days. In production it would be recomputed from past orders
 only, for example nightly.
 
-**Examiner Q:** *Why do some rules show confidence 1.00, and is that suspicious?*
-**A:** In this synthetic data a side such as Raita is only ever added alongside its own
-main, so every basket with Raita also has Biryani: P(Biryani | Raita) = 1. The rule
-in the *useful* direction (Biryani ⇒ Raita) has lower confidence, about 0.55, which is
-the realistic one. With real data you would expect fewer perfect rules. The 10-basket
-minimum makes sure each one is a repeated pattern, not a single order.
+---
+
+# Reference cards: every procedure, function, trigger, view and role
+
+One card each: **What / Why / How (steps) / Examiner Q + A**. The slice sections
+above tell the story; these cards are for quick revision.
+
+## Functions and procedures (`db/procedures.sql`)
+
+### `fn_distance_km(lat1, lng1, lat2, lng2)` (function)
+- **What:** great-circle (haversine) distance in km, rounded to 2 decimals.
+- **Why:** delivery fee, ETA and nearest-rider all need distance, and one function keeps them consistent with the Python generator.
+- **How:** convert degree differences to radians → `a = sin²(Δlat/2) + cos·cos·sin²(Δlng/2)` → `2·6371·asin(√a)`. Declared `DETERMINISTIC NO SQL`.
+- **Q:** *Why `DETERMINISTIC NO SQL`?* **A:** It promises the same output for the same input and no table access. With binary logging on, MySQL refuses to create functions without such characteristics (unless `log_bin_trust_function_creators`), because replicas must compute identical results.
+
+### `fn_is_open(opens, closes, t)` (function)
+- **What:** is a restaurant open at time `t`?
+- **Why:** hours can cross midnight (18:00–02:00) or be 24h, and a plain `BETWEEN` gets those wrong.
+- **How:** if `opens = closes`, open 24h. If `opens < closes`, open when `opens ≤ t < closes`. Otherwise it crosses midnight: open when `t ≥ opens OR t < closes`.
+- **Q:** *Test the 18:00–02:00 case at 01:00.* **A:** opens (18:00) > closes (02:00), so the midnight branch applies: 01:00 < 02:00 → open.
+
+### `check_promo(code, restaurant_id, subtotal, OUT promo_id, OUT discount)`
+- **What:** applies every promo rule and returns the discount, or SIGNALs the reason.
+- **Why:** one copy of the rules shared by `place_order` and the checkout "Apply" button (`/api/promos/validate`).
+- **How:** `SELECT … FOR UPDATE` the promo row → check found / active / not yet valid / expired / restaurant / usage limit / promo minimum, each with its own message → percent (capped by `max_discount`) or flat (≤ subtotal).
+- **Q:** *Why lock with FOR UPDATE if it only reads?* **A:** Inside `place_order`'s transaction the lock is held until COMMIT, so two concurrent orders can't both pass "usage limit not reached" and both take the last use. Called on its own (autocommit), the lock lasts one statement, so it's harmless.
+
+### `place_order(customer, restaurant, address, items_json, promo, payment, OUT order_id)`
+- **What:** validates and creates an order with its items and payment, atomically.
+- **Why:** all business rules live in one place inside the database, and the order is all-or-nothing.
+- **How:**
+  1. EXIT handler: ROLLBACK + RESIGNAL.
+  2. Argument checks.
+  3. START TRANSACTION.
+  4. Restaurant exists, is active and is open.
+  5. The address belongs to the customer.
+  6. `JSON_TABLE` → temp cart.
+  7. Items belong to this restaurant.
+  8. Items are available.
+  9. Price from the current menu.
+  10. Minimum order.
+  11. `check_promo` + `times_used + 1`.
+  12. Distance, fee, ETA.
+  13. INSERT the order (trigger writes history), the items (price snapshot) and the payment.
+  14. COMMIT.
+- **Q:** *What happens to `times_used` if the INSERT into order_items fails after the promo was counted?* **A:** The EXIT handler runs ROLLBACK, which undoes *every* change in the transaction, including the `times_used` increment. Test T8b checks that failed calls consumed no promo uses.
+
+### `assign_rider(order_id, OUT rider_id)`
+- **What:** gives a confirmed, preparing or ready order the nearest available rider, safely under concurrency.
+- **Why:** two dispatchers must never give one rider two orders, or one order two riders.
+- **How:**
+  1. `SELECT … FOR UPDATE OF o` locks the order row only.
+  2. Reject the call if the order already has a rider or is in the wrong status.
+  3. A non-locking cursor lists riders nearest-first.
+  4. For each candidate: `SELECT … WHERE rider_id = ? AND status = 'available' FOR UPDATE SKIP LOCKED`, and the first hit wins.
+  5. Rider → busy, order → rider. COMMIT.
+- **Q:** *Prove it works.* **A:** `python db/tests/concurrency_demo.py`: in scenario 1, B got the other rider in 0.07 s while A held the nearest rider for 15 s. In scenario 2, B blocked on the same order, then got ERROR 1644 "already has rider".
+
+### `refresh_restaurant_rating(restaurant_id)`
+- **What:** recomputes `rating_avg` and `rating_count` for one restaurant from its reviews.
+- **Why:** the cached rating must stay exact. Incremental `(avg·n + r)/(n+1)` on a rounded avg accumulates error.
+- **How:** `UPDATE restaurants SET rating_avg = (SELECT ROUND(AVG(rating),2) …), rating_count = (SELECT COUNT(*) …)`, joining reviews → orders for that restaurant.
+- **Q:** *Isn't recomputing slower than incrementing?* **A:** Slightly. It reads one restaurant's reviews through the FK index, which takes milliseconds, and in return the value is always exactly right, even after edits and deletes.
+
+## Triggers (`db/triggers.sql`)
+_All skip their logic when `@loading_history = 1`, the session-only bulk-load bypass used by `generate_data.py`._
+
+### `trg_orders_ai` (AFTER INSERT on orders)
+- **What:** writes the first history row, `NULL → placed`.
+- **Why:** every order has a complete audit trail, whoever inserts it.
+- **How:** `INSERT INTO order_status_history VALUES (NEW.order_id, NULL, NEW.status, NEW.placed_at)`.
+- **Q:** *Why AFTER and not BEFORE INSERT?* **A:** `NEW.order_id` (AUTO_INCREMENT) is only final after the row is written, and the FK from history to orders needs the order to exist.
+
+### `trg_orders_bu` (BEFORE UPDATE on orders)
+- **What:** enforces the state machine and fills in timestamps.
+- **Why:** an illegal status jump (placed → delivered) must be impossible from any client.
+- **How:** only when the status changes:
+  1. Allow only the arrows placed→confirmed|cancelled, confirmed→preparing|cancelled, preparing→ready|cancelled, ready→picked_up, picked_up→delivered. Anything else: SIGNAL "Illegal status change".
+  2. `picked_up` needs a rider.
+  3. `delivered` sets `delivered_at` and `actual_minutes = TIMESTAMPDIFF(MINUTE, placed_at, delivered_at)`.
+  4. `cancelled` sets `cancelled_at`.
+- **Q:** *Why can BEFORE set `NEW.delivered_at` but AFTER cannot?* **A:** BEFORE runs before the row is stored, so assigning to `NEW` changes what gets written. In AFTER, the row is already final and `NEW` is read-only.
+
+### `trg_orders_au` (AFTER UPDATE on orders)
+- **What:** logs the change, frees the rider and settles the payment.
+- **Why:** these side effects must happen exactly when a status change really succeeds.
+- **How:**
+  - INSERT a history row (using `delivered_at`/`cancelled_at` for the final states)
+  - delivered or cancelled + rider → `riders.status = 'available'`
+  - delivered → cash `pending → paid`
+  - cancelled → `paid → refunded`, `pending → void`
+- **Q:** *Why not do these in BEFORE UPDATE?* **A:** If BEFORE wrote history and then a later check (or the UPDATE itself) failed, the side effects would refer to a change that never happened. AFTER only runs once the row change has succeeded, and it is still inside the same transaction, so a failure rolls everything back together.
+
+### `trg_reviews_bi` (BEFORE INSERT on reviews)
+- **What:** only delivered orders can be reviewed.
+- **Why:** a review of food never received is meaningless and could be abused.
+- **How:** `IF (SELECT status FROM orders WHERE order_id = NEW.order_id) <> 'delivered' THEN SIGNAL …`.
+- **Q:** *Could a CHECK constraint do this?* **A:** No. A CHECK can only look at the row's own columns, and this rule needs another table (`orders`). That kind of cross-table rule is exactly what triggers are for.
+
+### `trg_reviews_ai`, `trg_reviews_au`, `trg_reviews_ad` (AFTER INSERT / UPDATE / DELETE on reviews)
+- **What:** keep `restaurants.rating_avg` and `rating_count` correct.
+- **Why:** every change to reviews changes the average: a new review, an edited rating, or a deleted review.
+- **How:** `CALL refresh_restaurant_rating(<restaurant of NEW/OLD order>)`. The UPDATE trigger only fires the refresh when the rating actually changed.
+- **Q:** *Does a cascading delete of an order fire `trg_reviews_ad`?* **A:** No. In MySQL, rows deleted by a **foreign-key cascade do not activate triggers**. This is a known limitation. Here it doesn't matter, because orders are never deleted in normal use, only test fixtures (whose restaurant is deleted too).
+
+## Views (`db/views.sql`)
+
+### `v_restaurant_menu`
+- **What:** every item of every active restaurant, with `is_open_now`.
+- **Why:** the customer role can browse without access to the base tables.
+- **How:** `restaurants JOIN menu_items WHERE is_active`, plus `fn_is_open(...)`.
+- **Q:** *Is `is_open_now` stored?* **A:** No. Views aren't materialised. It's computed with `CURTIME()` every time the view is queried, so it's always current.
+
+### `v_active_orders`
+- **What:** unfinished orders with restaurant, customer area, rider and minutes waiting.
+- **Why:** the live board for owners, riders and admins. It hides customer contact details.
+- **How:** a 5-table join, `LEFT JOIN riders` (no rider yet → NULL), `WHERE status IN (…5 active…)`, plus `TIMESTAMPDIFF(MINUTE, placed_at, NOW())`.
+- **Q:** *Why LEFT JOIN riders but INNER JOIN restaurants?* **A:** Every order has a restaurant, but an active order may have no rider yet. An INNER JOIN would silently drop those orders, and they are the ones needing attention.
+
+### `v_daily_sales`
+- **What:** per day: orders, delivered, cancelled, cancel %, revenue, AOV.
+- **Why:** used by the revenue chart and the cancellation-rate chart.
+- **How:** `GROUP BY DATE(placed_at)`, with `SUM(status = 'delivered')` (booleans add up as 1/0) and `SUM(IF(status = 'delivered', total, 0))`.
+- **Q:** *Why `AVG(IF(status = 'delivered', total, NULL))` for AOV?* **A:** AVG ignores NULLs, so cancelled orders are left out of the average instead of being counted as 0.
+
+### `v_hourly_orders`
+- **What:** orders per hour of day and the % of all orders.
+- **Why:** peak planning, and the orders/hour bar chart.
+- **How:** `GROUP BY HOUR(placed_at)` with `COUNT(*) / SUM(COUNT(*)) OVER ()`.
+- **Q:** *How can a window function sit on top of GROUP BY?* **A:** Windows are evaluated after grouping, so `SUM(COUNT(*)) OVER ()` adds up the per-hour counts across all groups, giving the grand total for the percentage.
+
+### `v_top_items`
+- **What:** units and revenue per item (delivered orders) with `RANK()`.
+- **Why:** the top-items table and menu decisions.
+- **How:** `order_items JOIN orders(delivered) JOIN menu_items JOIN restaurants`, `GROUP BY` item, then `RANK() OVER (ORDER BY SUM(quantity) DESC)`.
+- **Q:** *RANK vs DENSE_RANK?* **A:** With a tie for 2nd, RANK goes 1, 2, 2, **4** and DENSE_RANK goes 1, 2, 2, **3**. RANK matches the "Olympic" convention: two items share 2nd place, so nobody is 3rd.
+
+### `v_restaurant_performance`
+- **What:** per restaurant: orders, revenue, cancel %, average delivery minutes, rating, and **rank within its area**.
+- **Why:** the top-restaurants chart, and fair comparisons inside a neighbourhood.
+- **How:** `restaurants LEFT JOIN orders`, `GROUP BY` restaurant, `RANK() OVER (PARTITION BY area ORDER BY revenue DESC)`.
+- **Q:** *Why LEFT JOIN orders?* **A:** A new restaurant with no orders should still appear, with 0 revenue, and not vanish from the report.
+
+### `v_kpi_summary`
+- **What:** one row: revenue, orders, delivered, AOV, cancellation %, average delivery minutes, active restaurants, customers.
+- **Why:** the KPI cards. Every definition lives in one place (DECISIONS D15).
+- **How:** conditional aggregates over `orders`, plus a scalar subquery for the active restaurant count.
+- **Q:** *Why is `avg_delivery_minutes` just `AVG(actual_minutes)`?* **A:** `actual_minutes` is NULL for undelivered orders, and AVG skips NULLs, so this is automatically the average over delivered orders.
+
+### `v_delivery_accuracy`
+- **What:** per day: average actual vs formula vs ML model, and MAE for each.
+- **Why:** the "predicted vs actual" chart, which shows the model beating the formula (MAE 4.4 vs 8.0).
+- **How:** delivered orders, `GROUP BY` day, `AVG(ABS(CAST(actual AS SIGNED) - CAST(predicted AS SIGNED)))`.
+- **Q:** *Why the CASTs?* **A:** Both columns are UNSIGNED, and unsigned − unsigned can't go negative in MySQL (ERROR 1690, met in S2). Casting both to SIGNED makes the difference valid before ABS.
+
+## Roles (`db/roles.sql`)
+
+### `customer_role`
+- **What:** SELECT `v_restaurant_menu`; EXECUTE `place_order`, `check_promo`; INSERT `reviews`.
+- **Why:** customers act only through the validated paths.
+- **How:** procedures run with DEFINER rights, so EXECUTE alone is enough to create an order, while `INSERT INTO orders` is denied (test: 1142).
+- **Q:** *If the customer can't INSERT into orders, how does place_order insert?* **A:** Stored procedures default to `SQL SECURITY DEFINER`, so they run with the privileges of their creator (`fooddb_app`), not the caller. The caller only needs EXECUTE. This is how procedures enforce business rules as a security boundary.
+
+### `owner_role`
+- **What:** live orders and daily sales views, menu_items read and write, column-level `SELECT(order_id, restaurant_id, status, rider_id)` + `UPDATE(status)` on orders, EXECUTE `assign_rider`.
+- **Why:** owners run their kitchen but can't change money columns or read customer or payment data.
+- **How:** column privileges: `UPDATE orders SET total = 0` gives 1143 (column denied), and `SELECT * FROM payments` gives 1142.
+- **Q:** *What does column-level privilege add over table-level?* **A:** It lets the owner change `status` without being able to rewrite `total` or `discount` on the same row. A table-level UPDATE couldn't make that distinction.
+
+### `rider_role`
+- **What:** `v_active_orders`, `UPDATE(status)` on orders, `UPDATE(lat, lng)` on riders (plus SELECT on the key columns used in WHERE).
+- **Why:** riders only move deliveries along and report their position.
+- **How:** reading the menu gives 1142, and changing their own `status` column gives 1143.
+- **Q:** *The test `UPDATE riders SET lat = lat` was denied. Why, if UPDATE(lat) is granted?* **A:** The right-hand `lat` *reads* the column, and reading needs SELECT(lat), which the role doesn't have. Writing a constant (`SET lat = 31.52`) is allowed. It's a good illustration that UPDATE and SELECT are separate privileges.
+
+### `admin_role`
+- **What:** SELECT on everything; INSERT, UPDATE, DELETE on promotions.
+- **Why:** reporting plus promo management, without the power to destroy data or change the schema.
+- **How:** `DELETE FROM orders` and `DROP TABLE` both give 1142.
+- **Q:** *Why not give the admin ALL PRIVILEGES?* **A:** Least privilege. A day-to-day admin account that can DROP tables turns a stolen password or a typo into a disaster. Schema changes belong to a separate DBA account used rarely.
+
+---
+
+## S10 — Documentation and performance
+
+**What:**
+- `docs/performance.md`: 7 key queries, EXPLAIN ANALYZE + median of 20 runs, before and
+  after `indexes.sql`. Generated by `python db/benchmark.py`.
+- `docs/normalization.md`: 1NF → 3NF and the intentional snapshots.
+- `docs/er_diagram.md`: Mermaid ER diagram.
+- These reference cards, and the README.
+
+**Performance headline:**
+
+| Query | Before | After | Speed-up |
+|---|---|---|---|
+| Live board (Q4) | 27.9 ms | 0.18 ms | ~150× |
+| Cancelled last week (Q5) | 23 ms | 0.6 ms | ~40× |
+| Orders per hour (Q3) | | | ~11× |
+| Restaurant dashboard (Q1) | | | 2.5× (the FK index already helped) |
+| Riders (Q7), menu (Q6) | | | no gain (small or unselective) |
+
+**Examiner Q:** *Why didn't the index on `riders.status` help?*
+**A:** **Selectivity.** About 85% of riders are `available`, so the index points to
+almost every row. MySQL then follows about 300 index entries back to the table, which is
+no cheaper (here slightly slower) than scanning 350 rows directly. Indexes pay off when
+a filter keeps a *small fraction* of a *large* table: `status IN (active…)` keeps about 5 of
+100,000 orders, which gives the 150× gain.
+
+**Examiner Q2:** *Composite index `(restaurant_id, placed_at)`: would `(placed_at, restaurant_id)` work as well?*
+**A:** No. A B-tree index is sorted by its first column, then the second. With
+`restaurant_id` first, all of restaurant 38's rows sit together *and* are sorted by date,
+so `restaurant_id = 38 AND placed_at >= …` is one contiguous range. With `placed_at`
+first, the last 30 days of *all* restaurants form the range, and MySQL must filter out
+every other restaurant inside it. The rule: **equality columns first, then the range
+column**.
