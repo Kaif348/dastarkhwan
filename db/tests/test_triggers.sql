@@ -106,8 +106,8 @@ CALL tst_check('X3 rejected updates changed nothing',
 CALL tst_expect('setup: back-date placed_at by 37 min',
   'UPDATE orders SET placed_at = NOW() - INTERVAL 37 MINUTE WHERE order_id = @o1', NULL);
 
-CALL tst_expect('L1 placed -> confirmed',   'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o1', NULL);
-CALL tst_expect('L2 confirmed -> preparing', 'UPDATE orders SET status = ''preparing'' WHERE order_id = @o1', NULL);
+CALL tst_expect('L1 placed -> accepted',   'UPDATE orders SET status = ''accepted'' WHERE order_id = @o1', NULL);
+CALL tst_expect('L2 accepted -> preparing', 'UPDATE orders SET status = ''preparing'' WHERE order_id = @o1', NULL);
 CALL tst_expect('X4a illegal skip preparing -> picked_up',
   'UPDATE orders SET status = ''picked_up'' WHERE order_id = @o1', 'Illegal status change: preparing -> picked_up');
 CALL tst_expect('L2b preparing -> ready', 'UPDATE orders SET status = ''ready'' WHERE order_id = @o1', NULL);
@@ -134,7 +134,7 @@ CALL tst_check('D2 actual_minutes computed = 37',
   (SELECT CONCAT('actual_minutes=', IFNULL(actual_minutes, 'NULL')) FROM orders WHERE order_id = @o1));
 CALL tst_check('H1 history has all 6 steps in order',
   (SELECT GROUP_CONCAT(CONCAT(IFNULL(old_status, ''), '->', new_status) ORDER BY history_id)
-          = '->placed,placed->confirmed,confirmed->preparing,preparing->ready,ready->picked_up,picked_up->delivered'
+          = '->placed,placed->accepted,accepted->preparing,preparing->ready,ready->picked_up,picked_up->delivered'
      FROM order_status_history WHERE order_id = @o1),
   (SELECT GROUP_CONCAT(CONCAT(IFNULL(old_status, ''), '->', new_status) ORDER BY history_id)
      FROM order_status_history WHERE order_id = @o1));
@@ -165,7 +165,7 @@ CALL tst_check('V4 rating_avg = 4.00, count 1',
   (SELECT CONCAT('avg=', IFNULL(rating_avg, 'NULL'), ' count=', rating_count) FROM restaurants WHERE restaurant_id = @r));
 
 -- deliver order 2 with the SAME rider -> proves the rider really was freed
-CALL tst_expect('setup: order 2 -> confirmed', 'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o2', NULL);
+CALL tst_expect('setup: order 2 -> accepted', 'UPDATE orders SET status = ''accepted'' WHERE order_id = @o2', NULL);
 CALL tst_expect('F2 freed rider can be assigned again', 'CALL assign_rider(@o2, @got_rider)', NULL);
 CALL tst_check('F3 it was the same test rider', (@got_rider = @rider), CONCAT('got rider ', IFNULL(@got_rider, 'NULL')));
 CALL tst_expect('setup: order 2 -> preparing', 'UPDATE orders SET status = ''preparing'' WHERE order_id = @o2', NULL);
@@ -188,17 +188,19 @@ CALL tst_check('V10 rating_avg back to 4.00, count 1',
 
 -- ================================================================ ORDER 3: cancellation path
 CALL tst_expect('setup: place order 3 (card)', 'CALL place_order(@c, @r, @a, @cart, NULL, ''card'', @o3)', NULL);
-CALL tst_expect('setup: order 3 -> confirmed', 'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o3', NULL);
-CALL tst_expect('C1 confirmed -> cancelled', 'UPDATE orders SET status = ''cancelled'' WHERE order_id = @o3', NULL);
+CALL tst_expect('setup: order 3 -> accepted', 'UPDATE orders SET status = ''accepted'' WHERE order_id = @o3', NULL);
+CALL tst_expect('C1 accepted -> cancelled', 'UPDATE orders SET status = ''cancelled'' WHERE order_id = @o3', NULL);
 CALL tst_check('C2 cancelled_at set, card payment refunded',
   (SELECT o.cancelled_at IS NOT NULL AND p.status = 'refunded' FROM orders o JOIN payments p ON p.order_id = o.order_id WHERE o.order_id = @o3),
   (SELECT CONCAT('cancelled_at=', IFNULL(o.cancelled_at, 'NULL'), ' payment=', p.status) FROM orders o JOIN payments p ON p.order_id = o.order_id WHERE o.order_id = @o3));
-CALL tst_check('C3 history placed -> confirmed -> cancelled',
+CALL tst_check('C3 history placed -> accepted -> cancelled',
   (SELECT GROUP_CONCAT(CONCAT(IFNULL(old_status, ''), '->', new_status) ORDER BY history_id)
-          = '->placed,placed->confirmed,confirmed->cancelled' FROM order_status_history WHERE order_id = @o3),
+          = '->placed,placed->accepted,accepted->cancelled' FROM order_status_history WHERE order_id = @o3),
   (SELECT GROUP_CONCAT(CONCAT(IFNULL(old_status, ''), '->', new_status) ORDER BY history_id) FROM order_status_history WHERE order_id = @o3));
-CALL tst_expect('X6 cancelled is final (cancelled -> confirmed)',
-  'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o3', 'Illegal status change: cancelled -> confirmed');
+CALL tst_expect('X6 cancelled is final (cancelled -> accepted)',
+  'UPDATE orders SET status = ''accepted'' WHERE order_id = @o3', 'Illegal status change: cancelled -> accepted');
+CALL tst_expect('X7 old value ''confirmed'' is not in the ENUM any more',
+  'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o3', '[1265]');
 
 -- ---------------------------------------------------------------- report
 SELECT n, result, test_name, expected, actual FROM tst_results ORDER BY n;

@@ -1,25 +1,25 @@
 PASS  guest  /restaurants                    
-      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Brown's Coffee House Cafe · Station Road Open ★ 4.14 (832) ~14 min prep min 10.00 Peterson's Bakery Cafe · Harbou
+      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Short's Pizzeria Pizza · Eastwood Open ★ 3.9 (3366) ~15 min prep min 10.00 Dean's Dragon Kitchen Chinese · Rivers
 PASS  guest  /login                          
       text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  guest  /owner -> login redirect        
       text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
 PASS  cust   /restaurants/:id (cart+ETA)     
-      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Spence's Burger Co. Burgers · Westfield Open now ★ 3.77 (362 reviews) Minimum order 12.00 Delivery ~24 min (ML model, 1.11 km) Mains Cheeseburger 
+      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Spence's Burger Co. Burgers · Westfield Open now ★ 3.77 (362 reviews) Minimum order 12.00 Delivery ~30 min (ML model, 1.11 km) Mains Cheeseburger 
 PASS  cust   /checkout                       
       text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Cheeseburger 8.20 1 × Classic Beef Burger 8.05 Deliver to Home: 01438 Sean Lock Suite 982, Hillcrest Deliver to Promo code Promo co
 PASS  cust   /orders                         
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100013 2026-11-26 09:46 Spence's Burger Co. Delivered 20.38 0 min Track 99623 2026-11-24 12:48 T
+      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100013 2026-11-26 14:03 Spence's Burger Co. Delivered 20.38 0 min Track 99623 2026-11-24 12:48 T
 PASS  cust   /orders/:id (tracking)          
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100013 Delivered Placed 09:46 Accepted 09:46 Preparing 09:46 Ready 09:46 Picked up 09:46 Delivered 09:46 Restaurant: Spence's Burger Co. Ride
+      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100013 Delivered Placed 14:03 Accepted 14:03 Preparing 14:03 Ready 14:03 Picked up 14:03 Delivered 14:03 Restaurant: Spence's Burger Co. Ride
 PASS  cust   /owner -> own home              
-      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Brown's Coffee House Cafe · Station Road Open ★ 4.14 (832) ~14 min prep mi
+      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Short's Pizzeria Pizza · Eastwood Open ★ 3.9 (3366) ~15 min prep min 10.00
 PASS  owner  /owner                          
       text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Incoming orders Show finished No active orders right now. This page refreshes every 5 seconds. # Placed Customer Items Total Status Rider Actions
 PASS  owner  /owner/menu                     
       text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Menu New item name * New item name * Category main Category Price * Price * Add item Name Category Price Available Cheeseburger main ​ Delete Classic Beef Burger main ​ 
 PASS  rider  /rider                          
-      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Michelle Bell · available No active jobs. New jobs appear here automatically. Recent #100013 Spence's Burger Co. 2026-11-26 09:46 Delivered #99926 King's Biryani Hou
+      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Michelle Bell · available No active jobs. New jobs appear here automatically. Recent #100013 Spence's Burger Co. 2026-11-26 14:03 Delivered #99926 King's Biryani Hou
 PASS  admin  /admin                          
       text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) 2414142.10 all time Orders 100,001 94,055 delivered Avg order value 25.67 Cancellation rate 5.95% Avg de
 PASS  admin  /admin/promos                   

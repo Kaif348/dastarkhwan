@@ -59,7 +59,7 @@ async function main() {
   const final = (await call('   customer views order', 'GET', `/api/orders/${oid}`, { token: cust,
     note: (d) => d.history.map((h) => h.new_status).join(' > ') })).data;
   check('   full history recorded',
-    final.history.map((h) => h.new_status).join(',') === 'placed,confirmed,preparing,ready,picked_up,delivered');
+    final.history.map((h) => h.new_status).join(',') === 'placed,accepted,preparing,ready,picked_up,delivered');
   check('   review stored', final.review_rating === 5);
 }
 

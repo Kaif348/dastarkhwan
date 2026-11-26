@@ -8,7 +8,7 @@
 -- Creates (far outside the generated city, so no real rider is ever nearer):
 --   * 1 restaurant, open 24h
 --   * 2 riders: "TST Rider Near" (0 km) and "TST Rider Far" (~0.3 km)
---   * 3 orders, all 'confirmed' and waiting for a rider
+--   * 3 orders, all 'accepted' and waiting for a rider
 -- Re-runnable: removes any previous concurrency fixtures first.
 -- =============================================================================
 USE food_delivery;
@@ -33,7 +33,7 @@ INSERT INTO riders (full_name, phone, vehicle, status, lat, lng) VALUES
 CALL place_order(@c, @r, @a, @cart, NULL, 'card', @o1);
 CALL place_order(@c, @r, @a, @cart, NULL, 'card', @o2);
 CALL place_order(@c, @r, @a, @cart, NULL, 'card', @o3);
-UPDATE orders SET status = 'confirmed' WHERE order_id IN (@o1, @o2, @o3);
+UPDATE orders SET status = 'accepted' WHERE order_id IN (@o1, @o2, @o3);
 
 SELECT 'orders' AS what, order_id AS id, status, rider_id FROM orders WHERE customer_id = @c
 UNION ALL

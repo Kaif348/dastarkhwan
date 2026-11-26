@@ -8,8 +8,8 @@
 -- the rules always apply there.
 --
 -- Order lifecycle enforced here:
---   placed -> confirmed -> preparing -> ready -> picked_up -> delivered
---   placed | confirmed | preparing   -> cancelled
+--   placed -> accepted -> preparing -> ready -> picked_up -> delivered
+--   placed | accepted | preparing   -> cancelled
 --   delivered / cancelled are final.
 -- =============================================================================
 USE food_delivery;
@@ -48,8 +48,8 @@ BEGIN
   IF COALESCE(@loading_history, 0) <> 1 AND NEW.status <> OLD.status THEN
 
     -- Step 1: allow only the arrows of the state machine.
-    IF NOT (   (OLD.status = 'placed'    AND NEW.status IN ('confirmed', 'cancelled'))
-            OR (OLD.status = 'confirmed' AND NEW.status IN ('preparing', 'cancelled'))
+    IF NOT (   (OLD.status = 'placed'    AND NEW.status IN ('accepted', 'cancelled'))
+            OR (OLD.status = 'accepted' AND NEW.status IN ('preparing', 'cancelled'))
             OR (OLD.status = 'preparing' AND NEW.status IN ('ready', 'cancelled'))
             OR (OLD.status = 'ready'     AND NEW.status = 'picked_up')
             OR (OLD.status = 'picked_up' AND NEW.status = 'delivered')) THEN

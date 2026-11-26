@@ -206,7 +206,7 @@ fires on *every* UPDATE, including ad-hoc ones typed in a console.
 
 **How — `assign_rider`:**
 1. Lock the **order** row (`FOR UPDATE OF o`). Using `OF o` leaves the restaurant row unlocked.
-2. Reject the call if the order already has a rider or isn't confirmed/preparing.
+2. Reject the call if the order already has a rider or isn't accepted/preparing/ready.
 3. A cursor lists available riders nearest-first, as a non-locking read.
 4. Lock one candidate at a time by PK with `FOR UPDATE SKIP LOCKED`, re-checking `status='available'`.
 5. Mark the rider busy, set `orders.rider_id`, COMMIT.
@@ -338,8 +338,8 @@ authorises, passes parameters, and translates DB errors into HTTP responses.
    - `CALL place_order(..., @oid)`, then `SELECT @oid` **on the same pooled connection**,
      because `@oid` is a session variable.
    - Then build the ETA features, ask the ML service, and store `predicted_minutes`.
-7. **Owner status change:** `accepted` (UI word) = `confirmed` (DB status). After
-   updating, if the order has no rider, call `assign_rider`. "No rider available" is
+7. **Owner status change:** the API word is the DB ENUM value itself (`accepted`,
+   `preparing`, `ready`, `cancelled`), with no translation layer (D28). After updating, if the order has no rider, call `assign_rider`. "No rider available" is
    not an error: the order keeps `rider_id = NULL`, and the next status change retries.
 8. **ETA service** (`src/services/eta.js`): calls `ETA_SERVICE_URL/predict` with a 1.5 s
    timeout. Any failure falls back to `avg_prep_minutes + 4 × distance_km`.
@@ -429,8 +429,8 @@ procedures and triggers → MySQL, for three different roles acting on the same 
 **How (the E2E story, and what fires at each step):**
 1. **Customer** `POST /orders` → `place_order` validates and inserts.
    `trg_orders_ai` writes the history row. The API saves `predicted_minutes`.
-2. **Owner** "Accept" → `PATCH status=accepted` → `UPDATE status='confirmed'`.
-   `trg_orders_bu` allows placed→confirmed and `trg_orders_au` logs it. The API then calls
+2. **Owner** "Accept" → `PATCH status=accepted` → `UPDATE status='accepted'`.
+   `trg_orders_bu` allows placed→accepted and `trg_orders_au` logs it. The API then calls
    `assign_rider`, which picks the demo rider (nearest) and marks them busy.
 3. **Owner** "Preparing", then "Ready". The trigger allows only these steps, in this order.
 4. **Rider** "Picked up". The trigger allows ready→picked_up, and only because a rider is assigned.
@@ -438,7 +438,7 @@ procedures and triggers → MySQL, for three different roles acting on the same 
    `trg_orders_au` frees the rider and marks the cash payment paid.
 6. **Customer** review. `trg_reviews_bi` checks the order was delivered, and
    `trg_reviews_ai` recomputes `rating_avg` (the check shows rating_count 361 → 362).
-7. The final order shows history `placed > confirmed > preparing > ready > picked_up > delivered`.
+7. The final order shows history `placed > accepted > preparing > ready > picked_up > delivered`.
 
 The buttons only offer the *legal* next step for each status. If someone sends an
 illegal one anyway, the trigger rejects it and the page shows the message in a snackbar.
@@ -551,7 +551,7 @@ result. The CTE computes `rn` first, and the outer query filters `WHERE rn <= 3`
   - predicted vs actual line (ML model, formula, actual)
   - top restaurants bar and top items table
   - a 14/30/90-day switch
-- **Verified:** smoke test 81/81, and a headless render check found 8 chart surfaces and
+- **Verified:** smoke test 82/82, and a headless render check found 8 chart surfaces and
   all 32 bars.
 
 ---
@@ -706,7 +706,7 @@ above tell the story; these cards are for quick revision.
 - **Q:** *What happens to `times_used` if the INSERT into order_items fails after the promo was counted?* **A:** The EXIT handler runs ROLLBACK, which undoes *every* change in the transaction, including the `times_used` increment. Test T8b checks that failed calls consumed no promo uses.
 
 ### `assign_rider(order_id, OUT rider_id)`
-- **What:** gives a confirmed, preparing or ready order the nearest available rider, safely under concurrency.
+- **What:** gives an accepted, preparing or ready order the nearest available rider, safely under concurrency.
 - **Why:** two dispatchers must never give one rider two orders, or one order two riders.
 - **How:**
   1. `SELECT … FOR UPDATE OF o` locks the order row only.
@@ -735,7 +735,7 @@ _All skip their logic when `@loading_history = 1`, the session-only bulk-load by
 - **What:** enforces the state machine and fills in timestamps.
 - **Why:** an illegal status jump (placed → delivered) must be impossible from any client.
 - **How:** only when the status changes:
-  1. Allow only the arrows placed→confirmed|cancelled, confirmed→preparing|cancelled, preparing→ready|cancelled, ready→picked_up, picked_up→delivered. Anything else: SIGNAL "Illegal status change".
+  1. Allow only the arrows placed→accepted|cancelled, accepted→preparing|cancelled, preparing→ready|cancelled, ready→picked_up, picked_up→delivered. Anything else: SIGNAL "Illegal status change".
   2. `picked_up` needs a rider.
   3. `delivered` sets `delivered_at` and `actual_minutes = TIMESTAMPDIFF(MINUTE, placed_at, delivered_at)`.
   4. `cancelled` sets `cancelled_at`.
@@ -854,18 +854,20 @@ _All skip their logic when `@loading_history = 1`, the session-only bulk-load by
 
 | Query | Before | After | Speed-up |
 |---|---|---|---|
-| Live board (Q4) | 27.9 ms | 0.18 ms | ~150× |
-| Cancelled last week (Q5) | 23 ms | 0.6 ms | ~40× |
-| Orders per hour (Q3) | | | ~11× |
-| Restaurant dashboard (Q1) | | | 2.5× (the FK index already helped) |
-| Riders (Q7), menu (Q6) | | | no gain (small or unselective) |
+| Live board (Q4) | 57.9 ms | 0.31 ms | ~185× |
+| Cancelled last week (Q5) | 45.0 ms | 1.3 ms | ~34× |
+| Orders per hour (Q3) | 39.4 ms | 5.1 ms | ~8× |
+| Restaurant dashboard (Q1) | 3.6 ms | 1.5 ms | 2.4× (the FK index already helped) |
+| Riders (Q7), menu (Q6) | | | ~1.1–1.2×, i.e. no real gain (small or unselective) |
+
+_Timings vary between runs (a run on another day gave Q4 27.9 → 0.18 ms); the ratios are what matter._
 
 **Examiner Q:** *Why didn't the index on `riders.status` help?*
 **A:** **Selectivity.** About 85% of riders are `available`, so the index points to
 almost every row. MySQL then follows about 300 index entries back to the table, which is
-no cheaper (here slightly slower) than scanning 350 rows directly. Indexes pay off when
+barely cheaper than scanning 350 rows directly. Indexes pay off when
 a filter keeps a *small fraction* of a *large* table: `status IN (active…)` keeps about 5 of
-100,000 orders, which gives the 150× gain.
+100,000 orders, which gives the ~185× gain.
 
 **Examiner Q2:** *Composite index `(restaurant_id, placed_at)`: would `(placed_at, restaurant_id)` work as well?*
 **A:** No. A B-tree index is sorted by its first column, then the second. With
@@ -874,3 +876,38 @@ so `restaurant_id = 38 AND placed_at >= …` is one contiguous range. With `plac
 first, the last 30 days of *all* restaurants form the range, and MySQL must filter out
 every other restaurant inside it. The rule: **equality columns first, then the range
 column**.
+
+---
+
+## Change 2026-11-26: status `confirmed` renamed to `accepted` (D28)
+
+**What:** `orders.status`, `order_status_history.old_status` and `new_status` are now exactly
+`ENUM('placed','accepted','preparing','ready','picked_up','delivered','cancelled')`.
+`confirmed` is gone from the schema, triggers, `assign_rider`, views, the API, React, the
+generator, the tests and the docs.
+
+**Why:** the brief calls the owner's first step "accepts" / `'accepted'`. Before, the API
+translated `accepted` → `confirmed` (old D5). That was one extra mapping to explain, and a
+place where the UI, API and DB could disagree. Now the same word is used end to end.
+
+**How:**
+1. `schema.sql`: the three ENUM columns get the new value list (same order, so the
+   lifecycle still reads left to right).
+2. `triggers.sql`: the transition rules read `placed → accepted | cancelled` and
+   `accepted → preparing | cancelled`. `procedures.sql`: `assign_rider` accepts
+   `accepted / preparing / ready` orders.
+3. API `owner.js`: the status word is validated against a list and passed straight to
+   `UPDATE`, so the mapping table is deleted. `'confirmed'` now gets HTTP 400.
+4. React: the labels, timeline and owner buttons use `accepted`. Generator: history rows use `accepted`.
+5. Rebuilt from an empty schema (`rebuild_all.py --test`), because changing an ENUM's
+   values is a schema change. Two new guard tests: **X7** (DB: `SET status='confirmed'` →
+   `[1265] Data truncated`) and a smoke test (API: `{status:'confirmed'}` → 400).
+
+**Examiner Q:** *On a live system with data, how would you rename an ENUM value without a rebuild?*
+**A:** In three steps, so no row is ever invalid: (1) `ALTER TABLE ... MODIFY status
+ENUM('placed','confirmed','accepted',...)`, adding the new value next to the old one;
+(2) `UPDATE orders SET status='accepted' WHERE status='confirmed'` (same for the history
+columns; with the transition trigger dropped or bypassed for the migration, because
+`confirmed → accepted` is not a legal business transition); (3) `MODIFY` again without
+`'confirmed'`. Removing a value that rows still use would fail in strict mode
+(1265 Data truncated), which is the same error the X7 test checks.

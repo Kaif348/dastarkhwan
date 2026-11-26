@@ -172,9 +172,8 @@ CREATE TABLE promotions (
 -- Orders. Money columns are a snapshot taken when the order is placed, so
 -- later menu price changes do not rewrite history.
 -- Lifecycle (enforced by trigger):
---   placed -> confirmed -> preparing -> ready -> picked_up -> delivered
---   ('confirmed' is shown as "accepted" in the owner UI/API)
---   placed / confirmed / preparing -> cancelled
+--   placed -> accepted -> preparing -> ready -> picked_up -> delivered
+--   placed / accepted / preparing -> cancelled
 CREATE TABLE orders (
   order_id           INT UNSIGNED   NOT NULL AUTO_INCREMENT,
   customer_id        INT UNSIGNED   NOT NULL,
@@ -182,7 +181,7 @@ CREATE TABLE orders (
   address_id         INT UNSIGNED   NOT NULL,
   rider_id           INT UNSIGNED   NULL,
   promo_id           INT UNSIGNED   NULL,
-  status             ENUM('placed','confirmed','preparing','ready','picked_up','delivered','cancelled')
+  status             ENUM('placed','accepted','preparing','ready','picked_up','delivered','cancelled')
                                     NOT NULL DEFAULT 'placed',
   subtotal           DECIMAL(10,2)  NOT NULL,
   discount           DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
@@ -225,8 +224,8 @@ CREATE TABLE order_items (
 CREATE TABLE order_status_history (
   history_id  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   order_id    INT UNSIGNED    NOT NULL,
-  old_status  ENUM('placed','confirmed','preparing','ready','picked_up','delivered','cancelled') NULL,
-  new_status  ENUM('placed','confirmed','preparing','ready','picked_up','delivered','cancelled') NOT NULL,
+  old_status  ENUM('placed','accepted','preparing','ready','picked_up','delivered','cancelled') NULL,
+  new_status  ENUM('placed','accepted','preparing','ready','picked_up','delivered','cancelled') NOT NULL,
   changed_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (history_id),
   CONSTRAINT fk_history_order FOREIGN KEY (order_id) REFERENCES orders (order_id) ON DELETE CASCADE

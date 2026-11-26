@@ -21,7 +21,7 @@ router.get('/jobs', async (req, res) => {
                  JOIN addresses a   ON a.address_id = o.address_id
                  LEFT JOIN payments pay ON pay.order_id = o.order_id
                 WHERE o.rider_id = ?`;
-  const active = await query(`${sel} AND o.status IN ('confirmed', 'preparing', 'ready', 'picked_up') ORDER BY o.placed_at`,
+  const active = await query(`${sel} AND o.status IN ('accepted', 'preparing', 'ready', 'picked_up') ORDER BY o.placed_at`,
     [req.user.rider_id]);
   const recent = await query(`${sel} AND o.status IN ('delivered', 'cancelled') ORDER BY o.placed_at DESC LIMIT 10`,
     [req.user.rider_id]);

@@ -1,19 +1,20 @@
 # Progress
 
-_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D27)._
+_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D28)._
 
 ## Done (all slices A–H)
 | Slice | Result | Evidence |
 |---|---|---|
-| S0–S3 | schema, seeded data, procedures, triggers | place_order **16/16**, triggers **46/46** |
+| S0–S3 | schema, seeded data, procedures, triggers | place_order **16/16**, triggers **47/47** |
 | A | two-session concurrency demo | **2/2 PASS**: [concurrency_demo_output.txt](concurrency_demo_output.txt) |
-| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **81/81**: [api_smoke_output.txt](api_smoke_output.txt) |
+| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **82/82**: [api_smoke_output.txt](api_smoke_output.txt) |
 | C (S5) | React customer flow | `npm run build` OK |
 | D (S6) | owner + rider pages; **E2E checkpoint** | E2E **26/26 PASS**: [e2e_output.txt](e2e_output.txt); render check **13/13**: [ui_render_check.txt](ui_render_check.txt) |
 | E (S7) | 8 views, 4 roles, 12 demo queries, admin API + Recharts dashboard + promos | roles **16/16**: [roles_test_output.txt](roles_test_output.txt); [queries_output.txt](queries_output.txt) |
 | F (S8) | apriori "people also ordered" | **6,025 rules**: [fbt_output.txt](fbt_output.txt) |
 | G (S9) | ETA model + FastAPI | GBR **MAE 4.40 min** vs formula 8.01: [ml_results.md](ml_results.md) |
-| H (S10) | performance, normalization, ER, viva notes, README | Q4 **~150× faster** with indexes: [performance.md](performance.md) |
+| H (S10) | performance, normalization, ER, viva notes, README | Q4 **~185× faster** with indexes: [performance.md](performance.md) |
+| fix (D28) | status `confirmed` → `accepted`; brief audit: [brief_audit.md](brief_audit.md) | rebuilt from empty schema; all suites pass incl. 2 new guard tests: [status_enum_check.txt](status_enum_check.txt) |
 
 Final full check: `python rebuild_all.py --test` rebuilt everything from an empty schema
 and passed all 15 steps. Then, with all three services running, the render check
@@ -87,7 +88,7 @@ Use two browser windows: a normal one and a private one, so you can be logged in
 | 3:00 | rider (log the owner out, log in as rider) | **Picked up**, then **Delivered** | trigger sets `delivered_at` and `actual_minutes`, frees the rider, cash → paid |
 | 3:30 | customer | Timeline complete. Leave a 5★ review | review triggers recompute `rating_avg` |
 | 4:00 | admin | Dashboard: KPI cards, revenue/day, orders/hour (lunch and dinner peaks), predicted vs actual, top restaurants. Promos: deactivate one | 8 views, window functions (RANK per area) |
-| 4:30 | terminal | `python db/tests/concurrency_demo.py` (35 s); meanwhile show `docs/performance.md` (Q4 27.9 ms → 0.18 ms) | concurrency and indexing evidence |
+| 4:30 | terminal | `python db/tests/concurrency_demo.py` (35 s); meanwhile show `docs/performance.md` (Q4 57.9 ms → 0.31 ms) | concurrency and indexing evidence |
 
 Backup if something misbehaves: `python rebuild_all.py --test` reproduces everything and
 prints a pass/fail summary.

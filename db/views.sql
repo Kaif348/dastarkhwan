@@ -38,7 +38,7 @@ SELECT o.order_id, o.status, o.placed_at,
   JOIN customers c    ON c.customer_id = o.customer_id
   JOIN addresses a    ON a.address_id = o.address_id
   LEFT JOIN riders rd ON rd.rider_id = o.rider_id
- WHERE o.status IN ('placed', 'confirmed', 'preparing', 'ready', 'picked_up');
+ WHERE o.status IN ('placed', 'accepted', 'preparing', 'ready', 'picked_up');
 
 -- -----------------------------------------------------------------------------
 -- v_daily_sales: one row per calendar day.

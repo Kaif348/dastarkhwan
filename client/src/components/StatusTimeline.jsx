@@ -3,7 +3,7 @@
 import { Alert, Step, StepLabel, Stepper } from '@mui/material';
 import { STATUS_LABEL } from '../api';
 
-const STEPS = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up', 'delivered'];
+const STEPS = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'delivered'];
 
 export default function StatusTimeline({ status, history = [] }) {
   const timeOf = {};

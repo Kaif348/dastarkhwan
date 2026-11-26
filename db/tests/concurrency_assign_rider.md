@@ -15,7 +15,7 @@ of its transaction.
 cd c:\Users\kaifu\Projects\food-delivery
 mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/concurrency_setup.sql
 ```
-The output shows 3 orders, all `confirmed` with no rider, and 2 riders, both
+The output shows 3 orders, all `accepted` with no rider, and 2 riders, both
 `available`. The lower rider id is **TST Rider Near** (0 km from the
 restaurant) and the higher one is **TST Rider Far** (~0.3 km).
 

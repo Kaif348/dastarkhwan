@@ -8,7 +8,7 @@ import api, { errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
 // Which buttons each status offers: [label, status sent to the API, colour]
 const ACTIONS = {
   placed: [['Accept', 'accepted', 'primary'], ['Reject', 'cancelled', 'error']],
-  confirmed: [['Preparing', 'preparing', 'primary'], ['Cancel', 'cancelled', 'error']],
+  accepted: [['Preparing', 'preparing', 'primary'], ['Cancel', 'cancelled', 'error']],
   preparing: [['Ready', 'ready', 'secondary'], ['Cancel', 'cancelled', 'error']],
 };
 

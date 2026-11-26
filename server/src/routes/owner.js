@@ -11,7 +11,7 @@ const { loadOrder } = require('./orders');
 const router = express.Router();
 router.use(authenticate, requireRole('owner'));
 
-const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
+const ACTIVE = ['placed', 'accepted', 'preparing', 'ready', 'picked_up'];
 
 // GET /api/owner/orders?scope=active|all
 router.get('/orders', async (req, res) => {
@@ -37,14 +37,14 @@ router.get('/orders', async (req, res) => {
 });
 
 // PATCH /api/owner/orders/:id/status  body: { status: accepted|preparing|ready|cancelled }
-// 'accepted' is the UI word for the database status 'confirmed'.
-const OWNER_STATUS = { accepted: 'confirmed', confirmed: 'confirmed', preparing: 'preparing', ready: 'ready', cancelled: 'cancelled' };
+// The status words are the database ENUM values, so the API passes them straight through.
+const OWNER_STATUSES = ['accepted', 'preparing', 'ready', 'cancelled'];
 
 router.patch('/orders/:id/status', async (req, res) => {
   const id = toId(req.params.id);
   requireFields(req.body, ['status']);
-  const status = OWNER_STATUS[req.body.status];
-  if (!status) throw new HttpError(400, 'status must be accepted, preparing, ready or cancelled');
+  const status = req.body.status;
+  if (!OWNER_STATUSES.includes(status)) throw new HttpError(400, 'status must be accepted, preparing, ready or cancelled');
 
   const [order] = await query('SELECT order_id, rider_id FROM orders WHERE order_id = ? AND restaurant_id = ?',
     [id, req.user.restaurant_id]);
@@ -54,7 +54,7 @@ router.patch('/orders/:id/status', async (req, res) => {
 
   // Accepted (or later) and still no rider -> try to assign one now.
   let rider = { rider_id: order.rider_id, note: null };
-  if (['confirmed', 'preparing', 'ready'].includes(status) && order.rider_id === null) {
+  if (['accepted', 'preparing', 'ready'].includes(status) && order.rider_id === null) {
     rider = await tryAssignRider(id);
   }
   const updated = await loadOrder(id);

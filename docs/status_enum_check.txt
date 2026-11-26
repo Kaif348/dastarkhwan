@@ -1,0 +1,29 @@
++----------------------+-------------+-----------------------------------------------------------------------------------+
+| TABLE_NAME           | COLUMN_NAME | COLUMN_TYPE                                                                       |
++----------------------+-------------+-----------------------------------------------------------------------------------+
+| order_status_history | new_status  | enum('placed','accepted','preparing','ready','picked_up','delivered','cancelled') |
+| order_status_history | old_status  | enum('placed','accepted','preparing','ready','picked_up','delivered','cancelled') |
+| orders               | status      | enum('placed','accepted','preparing','ready','picked_up','delivered','cancelled') |
++----------------------+-------------+-----------------------------------------------------------------------------------+
++-----------+-------+
+| status    | n     |
++-----------+-------+
+| delivered | 94055 |
+| cancelled |  5946 |
++-----------+-------+
++------------+--------+
+| new_status | n      |
++------------+--------+
+| placed     | 100001 |
+| accepted   |  96405 |
+| preparing  |  94655 |
+| ready      |  94055 |
+| picked_up  |  94055 |
+| delivered  |  94055 |
+| cancelled  |   5946 |
++------------+--------+
++-------+
+| rules |
++-------+
+|  6025 |
++-------+

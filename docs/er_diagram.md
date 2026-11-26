@@ -94,7 +94,7 @@ erDiagram
         int address_id FK
         int rider_id FK "NULL until assigned"
         int promo_id FK
-        enum status "placed confirmed preparing ready picked_up delivered cancelled"
+        enum status "placed accepted preparing ready picked_up delivered cancelled"
         decimal subtotal "snapshot"
         decimal discount
         decimal delivery_fee

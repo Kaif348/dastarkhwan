@@ -376,8 +376,8 @@ def generate(n_orders: int):
         est = estimated_minutes(km)
 
         # lifecycle timings (R7)
-        confirm_s = rng.randint(40, 240)
-        prep_start_s = confirm_s + rng.randint(30, 180)
+        accept_s = rng.randint(40, 240)
+        prep_start_s = accept_s + rng.randint(30, 180)
         prep_min = max(6, rng.gauss(14, 4) + ri["prep_offset"] + (6 if peak else 0) + (2 if weekend else 0))
         ready_s = max(prep_start_s + 60, int(prep_min * 60))           # food is ready
         pickup_s = max(ready_s + 30, int((prep_min + max(0, rng.gauss(3, 1.5))) * 60))  # rider collects
@@ -391,11 +391,11 @@ def generate(n_orders: int):
         status_rows = [(oid, None, "placed", t0)]
         rider = None
         if rng.random() < p_cancel:                         # R4
-            stage = rng.choices(["placed", "confirmed", "preparing"], [0.6, 0.3, 0.1])[0]
-            if stage in ("confirmed", "preparing"):
-                status_rows.append((oid, "placed", "confirmed", t0 + timedelta(seconds=confirm_s)))
+            stage = rng.choices(["placed", "accepted", "preparing"], [0.6, 0.3, 0.1])[0]
+            if stage in ("accepted", "preparing"):
+                status_rows.append((oid, "placed", "accepted", t0 + timedelta(seconds=accept_s)))
             if stage == "preparing":
-                status_rows.append((oid, "confirmed", "preparing", t0 + timedelta(seconds=prep_start_s)))
+                status_rows.append((oid, "accepted", "preparing", t0 + timedelta(seconds=prep_start_s)))
                 if rng.random() < 0.5:
                     rider = rng.choices(rider_ids, cum_weights=rider_cw)[0]
             cancelled_at = status_rows[-1][3] + timedelta(seconds=rng.randint(30, 400))
@@ -409,8 +409,8 @@ def generate(n_orders: int):
             rider = rng.choices(rider_ids, cum_weights=rider_cw)[0]
             delivered_at = t0 + timedelta(seconds=deliver_s)
             actual = deliver_s // 60                         # = TIMESTAMPDIFF(MINUTE, ...)
-            status_rows += [(oid, "placed", "confirmed", t0 + timedelta(seconds=confirm_s)),
-                            (oid, "confirmed", "preparing", t0 + timedelta(seconds=prep_start_s)),
+            status_rows += [(oid, "placed", "accepted", t0 + timedelta(seconds=accept_s)),
+                            (oid, "accepted", "preparing", t0 + timedelta(seconds=prep_start_s)),
                             (oid, "preparing", "ready", t0 + timedelta(seconds=ready_s)),
                             (oid, "ready", "picked_up", t0 + timedelta(seconds=pickup_s)),
                             (oid, "picked_up", "delivered", delivered_at)]

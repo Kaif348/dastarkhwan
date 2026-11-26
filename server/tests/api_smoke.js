@@ -95,8 +95,10 @@ async function main() {
   const acc = await call('accept order (assign_rider)', 'PATCH', `/api/owner/orders/${oid}/status`, {
     token: owner, body: { status: 'accepted' }, note: (d) => `${d.order.status}, rider ${d.order.rider_id}: ${d.note}` });
   check('rider was assigned', acc.data?.rider_assigned === true);
-  await call('illegal jump confirmed -> ready -> 400 (trigger)', 'PATCH', `/api/owner/orders/${oid}/status`, {
+  await call('illegal jump accepted -> ready -> 400 (trigger)', 'PATCH', `/api/owner/orders/${oid}/status`, {
     token: owner, body: { status: 'ready' }, expect: 400 });
+  await call("old word 'confirmed' -> 400 (no longer a status)", 'PATCH', `/api/owner/orders/${oid}/status`, {
+    token: owner, body: { status: 'confirmed' }, expect: 400 });
   await call('bad status word -> 400', 'PATCH', `/api/owner/orders/${oid}/status`, { token: owner, body: { status: 'eaten' }, expect: 400 });
 
   console.log('\n=== rider ===');

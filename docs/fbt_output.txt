@@ -1,4 +1,4 @@
-Loaded 259,798 order lines from 94,055 non-cancelled orders
+Loaded 259,796 order lines from 94,054 non-cancelled orders
 Mined 6,125 one-to-one rules with lift > 1 and >= 10 baskets (restaurants skipped for < 30 baskets: 0); kept 6,025 (top 5 per item, same restaurant)
 item_association now holds 6,025 rules
 
@@ -15,4 +15,4 @@ Thompson's Slice House     Caesar Salad    Four Cheese Pizza    0.112       1.00
 Thompson's Slice House    Chicken Wings    BBQ Chicken Pizza    0.136       1.000 3.906
         Kelly's Bakery       Side Salad Chicken Pesto Panini    0.154       1.000 3.886
 
-Done in 5.0s
+Done in 6.7s

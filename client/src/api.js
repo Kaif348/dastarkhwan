@@ -15,10 +15,10 @@ export function errorText(err) {
   return err?.response?.data?.error || err?.message || 'Something went wrong';
 }
 
-// Human labels for order statuses ('confirmed' is shown as "Accepted").
+// Human labels for the order status values stored in the database.
 export const STATUS_LABEL = {
   placed: 'Placed',
-  confirmed: 'Accepted',
+  accepted: 'Accepted',
   preparing: 'Preparing',
   ready: 'Ready',
   picked_up: 'Picked up',
@@ -27,7 +27,7 @@ export const STATUS_LABEL = {
 };
 
 export const STATUS_COLOR = {
-  placed: 'default', confirmed: 'info', preparing: 'warning', ready: 'secondary',
+  placed: 'default', accepted: 'info', preparing: 'warning', ready: 'secondary',
   picked_up: 'primary', delivered: 'success', cancelled: 'error',
 };
 

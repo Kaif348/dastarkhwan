@@ -52,7 +52,7 @@ export default function RiderJobs() {
             <CardActions>
               <Button variant="contained" disabled={j.status !== 'ready'} onClick={() => setStatus(j.order_id, 'picked_up')}>Picked up</Button>
               <Button variant="contained" color="success" disabled={j.status !== 'picked_up'} onClick={() => setStatus(j.order_id, 'delivered')}>Delivered</Button>
-              {['confirmed', 'preparing'].includes(j.status) && <Typography variant="body2" color="text.secondary">food not ready yet</Typography>}
+              {['accepted', 'preparing'].includes(j.status) && <Typography variant="body2" color="text.secondary">food not ready yet</Typography>}
             </CardActions>
           </Card>
         ))}

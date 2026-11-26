@@ -44,7 +44,7 @@ QUERIES = [
     ("Q4 Live board: all unfinished orders, oldest first",
      "idx_orders_status_placed",
      """SELECT order_id, status, placed_at FROM orders
-         WHERE status IN ('placed', 'confirmed', 'preparing', 'ready', 'picked_up') ORDER BY placed_at"""),
+         WHERE status IN ('placed', 'accepted', 'preparing', 'ready', 'picked_up') ORDER BY placed_at"""),
     ("Q5 Cancelled orders in the last week (status + date range)",
      "idx_orders_status_placed",
      """SELECT COUNT(*), SUM(total) FROM orders
@@ -162,7 +162,7 @@ def main():
         "## Reading the results",
         "- **Biggest wins (Q3–Q5): queries that had NO usable index before.** Filtering on `placed_at` or `status` "
         "meant a full scan of all orders (`type ALL`). With `(placed_at)` and `(status, placed_at)` MySQL reads only "
-        "the matching range: 10× to 100×+ faster. Q4 (live board) becomes a *covering* index range scan (every "
+        "the matching range: about 8× to over 100× faster. Q4 (live board) becomes a *covering* index range scan (every "
         "column it needs is in the index, so no table rows are read). A small sort remains, because `status IN (5 values)` "
         "gives 5 separate ranges, but it only sorts the few matching rows.",
         "- **Modest wins (Q1, Q2): the automatic FK index already helped.** InnoDB's index on `restaurant_id` / "

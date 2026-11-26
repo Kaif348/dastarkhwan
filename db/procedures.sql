@@ -357,8 +357,8 @@ BEGIN
     SET v_msg = CONCAT('Order ', p_order_id, ' already has rider ', v_has_rider);
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
-  IF v_status NOT IN ('confirmed', 'preparing', 'ready') THEN
-    SET v_msg = CONCAT('Order must be confirmed, preparing or ready to assign a rider (it is ', v_status, ')');
+  IF v_status NOT IN ('accepted', 'preparing', 'ready') THEN
+    SET v_msg = CONCAT('Order must be accepted, preparing or ready to assign a rider (it is ', v_status, ')');
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
