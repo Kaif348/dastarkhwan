@@ -10,11 +10,13 @@ _Updated after every slice. Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Choices
 
 - C (S5): React customer pages (login/register, restaurants + filters, menu + cart + recommendations + ETA, checkout, my orders, tracking with 5 s polling). `npm run build` OK.
 
+- D (S6): owner dashboard (Accept/Preparing/Ready), owner menu CRUD, rider jobs (Picked up/Delivered).
+  **E2E checkpoint PASS 26/26** ([output](e2e_output.txt)); `npm run build` OK; headless-Chrome render check 12/12.
+
 ## In progress
-- D (S6): owner/rider pages + E2E checkpoint
+- E (S7): views, roles, demo queries, admin API + dashboard
 
 ## Remaining
-- E (S7) views/roles/queries/admin
 - F (S8) FBT rules · G (S9) ETA model + FastAPI · H (S10) docs
 
 ## Known issues
@@ -29,5 +31,7 @@ mysql --defaults-extra-file=db/local.cnf < db/procedures.sql
 mysql --defaults-extra-file=db/local.cnf < db/triggers.sql
 cd server && npm install && npm run seed && npm start      # API on :3000
 npm run test:smoke                                         # (in server/)
+npm run test:e2e                                           # (in server/) E2E checkpoint
+cd client && npm install && npm run dev                    # UI on http://localhost:5173
 python db/tests/concurrency_demo.py
 ```

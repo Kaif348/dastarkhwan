@@ -406,3 +406,44 @@ curl or edit the JavaScript. Client-side checks are for a pleasant UI. The only 
 that *count* are the ones in `place_order`, which runs inside the database for every
 client. The same reasoning applies to role-based routing (UI) versus `requireRole`
 (API).
+
+---
+
+## S6 — Owner and rider pages + end-to-end checkpoint
+
+**What:**
+- Owner dashboard: incoming orders, polled every 5 s, with **Accept / Preparing / Ready**
+  (and Reject/Cancel) buttons.
+- Owner menu management: add, edit price, availability switch, delete.
+- Rider jobs page: **Picked up / Delivered** buttons.
+- `server/tests/e2e_flow.js`: the full story at API level. **26/26 pass**, saved in
+  `docs/e2e_output.txt`.
+- `npm run build` compiles, and a headless-Chrome check (`client/tests/render_check.py`)
+  renders all 12 page/role combinations with live data.
+
+**Why:** It proves the *whole chain* works together: React → Express → stored
+procedures and triggers → MySQL, for three different roles acting on the same order.
+
+**How (the E2E story, and what fires at each step):**
+1. **Customer** `POST /orders` → `place_order` validates and inserts.
+   `trg_orders_ai` writes the history row. The API saves `predicted_minutes`.
+2. **Owner** "Accept" → `PATCH status=accepted` → `UPDATE status='confirmed'`.
+   `trg_orders_bu` allows placed→confirmed and `trg_orders_au` logs it. The API then calls
+   `assign_rider`, which picks the demo rider (nearest) and marks them busy.
+3. **Owner** "Preparing", then "Ready". The trigger allows only these steps, in this order.
+4. **Rider** "Picked up". The trigger allows ready→picked_up, and only because a rider is assigned.
+5. **Rider** "Delivered". `trg_orders_bu` stamps `delivered_at` and `actual_minutes`.
+   `trg_orders_au` frees the rider and marks the cash payment paid.
+6. **Customer** review. `trg_reviews_bi` checks the order was delivered, and
+   `trg_reviews_ai` recomputes `rating_avg` (the check shows rating_count 361 → 362).
+7. The final order shows history `placed > confirmed > preparing > ready > picked_up > delivered`.
+
+The buttons only offer the *legal* next step for each status. If someone sends an
+illegal one anyway, the trigger rejects it and the page shows the message in a snackbar.
+
+**Examiner Q:** *The owner page shows "waiting for rider" — when does the system retry?*
+**A:** On accept, the API calls `assign_rider`. If it signals "No rider available", the
+API catches only that message and keeps the order accepted with `rider_id = NULL`. On
+the next owner status change (Preparing or Ready), the API sees `rider_id IS NULL` and
+calls `assign_rider` again. A rider must exist before pickup anyway: the trigger rejects
+`picked_up` without one, so an order can never leave the restaurant unassigned.

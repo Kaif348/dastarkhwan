@@ -10,4 +10,9 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': 'http://localhost:3000' },
   },
+  // same proxy for `npm run preview` (serves the production build on :4173)
+  preview: {
+    port: 4173,
+    proxy: { '/api': 'http://localhost:3000' },
+  },
 });
