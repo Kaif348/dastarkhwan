@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, Divider, Paper, Rating, Stack, TextField, Typography } from '@mui/material';
 import { useParams } from 'react-router-dom';
-import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../api';
+import api, { dateTime, errorText, formatRs, STATUS_COLOR, STATUS_LABEL } from '../api';
+import PriceRow from '../components/PriceRow';
 import { useAuth } from '../auth';
 import StatusTimeline from '../components/StatusTimeline';
 
@@ -47,7 +48,7 @@ export default function OrderTracking() {
   const eta = o.predicted_minutes ?? o.estimated_minutes;
   return (
     <Box sx={{ maxWidth: 860, mx: 'auto' }}>
-      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
         <Typography variant="h4">Order #{o.order_id}</Typography>
         <Chip label={STATUS_LABEL[o.status]} color={STATUS_COLOR[o.status]} />
         {!finished && <Typography variant="body2" color="text.secondary">updates every 5 s</Typography>}
@@ -68,15 +69,13 @@ export default function OrderTracking() {
       <Paper sx={{ p: 3, mb: 2 }}>
         <Typography variant="h6">Items</Typography>
         {o.items.map((i) => (
-          <Stack key={i.item_id} direction="row" justifyContent="space-between">
-            <span>{i.quantity} × {i.name}</span><span>{money(i.line_total)}</span>
-          </Stack>
+          <PriceRow key={i.item_id} label={`${i.quantity} × ${i.name}`} amount={i.line_total} />
         ))}
         <Divider sx={{ my: 1 }} />
-        <Stack direction="row" justifyContent="space-between"><span>Subtotal</span><span>{money(o.subtotal)}</span></Stack>
-        {o.discount > 0 && <Stack direction="row" justifyContent="space-between"><span>Discount ({o.promo_code})</span><span>−{money(o.discount)}</span></Stack>}
-        <Stack direction="row" justifyContent="space-between"><span>Delivery ({o.distance_km} km)</span><span>{money(o.delivery_fee)}</span></Stack>
-        <Stack direction="row" justifyContent="space-between"><b>Total</b><b>{money(o.total)}</b></Stack>
+        <PriceRow label="Subtotal" amount={o.subtotal} />
+        {o.discount > 0 && <PriceRow label={`Discount (${o.promo_code})`} amount={o.discount} minus />}
+        <PriceRow label={`Delivery fee (${o.distance_km} km)`} amount={o.delivery_fee} />
+        <PriceRow label="Total" amount={o.total} bold sx={{ mt: 0.5, fontSize: '1.1rem' }} />
         <Typography variant="body2" color="text.secondary">Payment: {o.payment_method} ({o.payment_status}) · To: {o.address_line1}, {o.address_area}</Typography>
       </Paper>
 
@@ -84,7 +83,7 @@ export default function OrderTracking() {
         <Paper sx={{ p: 3 }}>
           <Typography variant="h6">Your review</Typography>
           {o.review_rating ? (
-            <Stack direction="row" spacing={2} alignItems="center">
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
               <Rating value={o.review_rating} readOnly /> <span>{o.review_comment}</span>
             </Stack>
           ) : (

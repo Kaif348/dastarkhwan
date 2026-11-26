@@ -52,10 +52,13 @@ export const STATUS_COLOR = {
 };
 
 // ---- Pakistani formats -------------------------------------------------------
-// Money is whole Pakistani rupees: 1250 -> "Rs 1,250".
-export const money = (n) => `Rs ${Math.round(Number(n || 0)).toLocaleString('en-PK')}`;
+// THE money formatter for the whole client. Money is whole Pakistani rupees:
+// formatRs(1760) -> "Rs 1,760" (always "Rs", a space, en-PK digit grouping).
+// To show a price next to a label, use <PriceRow> (components/PriceRow.jsx).
+export const formatRs = (n) => `Rs ${Math.round(Number(n || 0)).toLocaleString('en-PK')}`;
 
-// Short "Rs 12k" / "Rs 1.2M" labels for chart axes (full amounts are in the tooltip).
+// Chart-axis ticks only, where there is no room for full amounts: "Rs 12k" /
+// "Rs 1.2M". Tooltips on the same charts use formatRs.
 export function moneyShort(n) {
   const v = Number(n || 0);
   if (v >= 1e6) return `Rs ${(v / 1e6).toFixed(1)}M`;

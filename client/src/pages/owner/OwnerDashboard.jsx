@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Chip, FormControlLabel, Paper, Snackbar, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
+import api, { dateTime, errorText, formatRs, STATUS_COLOR, STATUS_LABEL } from '../../api';
 
 // Which buttons each status offers: [label, status sent to the API, colour]
 const ACTIONS = {
@@ -40,7 +40,7 @@ export default function OwnerDashboard() {
 
   return (
     <>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Typography variant="h4">Incoming orders</Typography>
         <FormControlLabel control={<Switch checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />} label="Show finished" />
       </Stack>
@@ -61,7 +61,7 @@ export default function OwnerDashboard() {
                 <TableCell>{dateTime(o.placed_at)}</TableCell>
                 <TableCell>{o.customer_name}<br /><small>{o.address_area}</small></TableCell>
                 <TableCell sx={{ maxWidth: 260 }}>{o.items_summary}</TableCell>
-                <TableCell align="right">{money(o.total)}</TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatRs(o.total)}</TableCell>
                 <TableCell><Chip size="small" label={STATUS_LABEL[o.status]} color={STATUS_COLOR[o.status]} /></TableCell>
                 <TableCell>{o.rider_name || (o.status === 'placed' ? '—' : <Chip size="small" label="waiting for rider" />)}</TableCell>
                 <TableCell>

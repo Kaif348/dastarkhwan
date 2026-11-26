@@ -46,7 +46,7 @@ data after the final rebuild (`python rebuild_all.py --test`, seed 42, all steps
 | B9 | recommendations from item_association by confidence, excluding cart, `[]` if empty | DONE | smoke "empty cart -> []" |
 | B10 | 4 demo logins, password Demo@123, `seed_demo_users.js`, listed in README | DONE | customer Mehwish Gillani, owner of Iqbal's Tandoor (22), rider Imran Mirza, admin |
 | B11 | Endpoint test script + saved output | DONE | `server/tests/api_smoke.js` → `docs/api_smoke_output.txt`, **104/104** |
-| C1 | React (Vite, Router, MUI, axios): login/register, list with filters, menu + cart + "People also ordered" + ETA, checkout (address, promo, payment), my orders, tracking polling 5 s with timeline, role routing | DONE | `client/src/pages`; `POLL_MS = 5000`; render check 14/14 (checkout shows the default address; stale token → "session expired" login, D33) |
+| C1 | React (Vite, Router, MUI, axios): login/register, list with filters, menu + cart + "People also ordered" + ETA, checkout (address, promo, payment), my orders, tracking polling 5 s with timeline, role routing | DONE | `client/src/pages`; `POLL_MS = 5000`; render check 14/14 (checkout shows the default address; stale token → "session expired" login, D33; prices as label-left/amount-right rows, screenshots of every page, D34; app name Dastarkhwan, D35) |
 | D1 | Owner dashboard (Accept / Preparing / Ready, menu management); rider jobs (Picked up / Delivered) | DONE | `pages/owner`, `pages/rider` |
 | D2 | CHECKPOINT end-to-end script | DONE | `server/tests/e2e_flow.js`, **32/32** (incl. address list after re-login, D33), E2E CHECKPOINT: PASS |
 | D3 | `npm run build` compiles | DONE | builds (one 1.1 MB chunk; warning limit raised) |
@@ -62,7 +62,7 @@ data after the final rebuild (`python rebuild_all.py --test`, seed 42, all steps
 | H1 | performance.md: EXPLAIN ANALYZE + timings, apply indexes, before/after table | DONE | `db/benchmark.py --reset`: Q4 31.1 → 0.23 ms (~134×), Q3–Q5 12–134× |
 | H2 | normalization.md (1NF→3NF, unit_price snapshot intentional) | DONE | updated with PKR example rows |
 | H3 | ER diagram in Mermaid | DONE | `docs/er_diagram.md`: 16 tables, units section (whole Rs, phone format, PKT) |
-| H4 | viva_notes.md: every procedure, trigger, view, role (what / why / how / examiner Q+A) | DONE | plus change sections D28–D33 |
+| H4 | viva_notes.md: every procedure, trigger, view, role (what / why / how / examiner Q+A) | DONE | plus change sections D28–D35 |
 | H5 | README: synthetic-data statement, setup/run for DB, data, server, client, ML, demo logins, tests, concurrency demo | DONE | statement now covers PKR, fake phones, local street lines, PKT |
 
 ## Rules

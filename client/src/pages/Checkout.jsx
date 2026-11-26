@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Divider, FormControlLabel, MenuItem, Paper, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import { Link, useNavigate } from 'react-router-dom';
-import api, { errorText, money } from '../api';
+import api, { errorText, formatRs } from '../api';
+import PriceRow from '../components/PriceRow';
 import { useCart } from '../cart';
 
 export default function Checkout() {
@@ -71,9 +72,7 @@ export default function Checkout() {
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6">{cart.restaurant.name}</Typography>
         {cart.lines.map((l) => (
-          <Stack key={l.item_id} direction="row" justifyContent="space-between">
-            <span>{l.qty} × {l.name}</span><span>{money(l.qty * l.price)}</span>
-          </Stack>
+          <PriceRow key={l.item_id} label={`${l.qty} × ${l.name}`} amount={l.qty * l.price} />
         ))}
         <Divider sx={{ my: 2 }} />
 
@@ -84,11 +83,11 @@ export default function Checkout() {
           <Alert severity="warning" sx={{ mb: 2 }}>You have no saved delivery address, so an order cannot be placed.</Alert>
         )}
 
-        <Stack direction="row" spacing={1} alignItems="flex-start">
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
           <TextField label="Promo code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} size="small" />
           <Button variant="outlined" onClick={applyPromo} disabled={!code}>Apply</Button>
         </Stack>
-        {promo && <Alert severity="success" sx={{ mt: 1 }}>{promo.code}: −{money(promo.discount)}</Alert>}
+        {promo && <Alert severity="success" sx={{ mt: 1 }}>{promo.code}: −{formatRs(promo.discount)}</Alert>}
         {promoMsg && <Alert severity="warning" sx={{ mt: 1 }}>{promoMsg}</Alert>}
 
         <Typography sx={{ mt: 2 }}>Payment method</Typography>
@@ -99,8 +98,8 @@ export default function Checkout() {
         </RadioGroup>
 
         <Divider sx={{ my: 2 }} />
-        <Stack direction="row" justifyContent="space-between"><span>Subtotal</span><span>{money(subtotal)}</span></Stack>
-        {promo && <Stack direction="row" justifyContent="space-between"><span>Discount</span><span>−{money(promo.discount)}</span></Stack>}
+        <PriceRow label="Subtotal" amount={subtotal} bold />
+        {promo && <PriceRow label={`Discount (${promo.code})`} amount={promo.discount} minus />}
         <Typography variant="body2" color="text.secondary">Delivery fee: Rs 50 + Rs 15 per km, calculated from the distance when you place the order.</Typography>
 
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}

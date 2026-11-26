@@ -1143,3 +1143,27 @@ excluded so a wrong password still shows its own message.
 **A:** no. Login only follows `next` if it is a path on this site: it must start with `/` but not
 `//` (a browser reads `//evil.com` as another site).
 
+## Change 2026-11-27: price layout and the MUI 9 layout bug (D34)
+
+**What:** one money formatter, `formatRs(1760)` → "Rs 1,760", and one component, `<PriceRow>`,
+that puts the label on the left and the amount right-aligned on the same line (CSS flex,
+`justify-content: space-between`). Every price list (menu, cart, checkout, tracking, rider card)
+uses it. Money table columns are right-aligned.
+
+**Why it was broken:** MUI 9 removed "system props". `<Stack justifyContent="space-between">`
+compiled without error, but the prop was ignored, so "Subtotal" and "Rs 1,760" ended up side by
+side ("SubtotalRs 1,760"). Layout props now go in `sx={{ justifyContent: ... }}`. The same
+release moved TextField's `InputProps` etc. to `slotProps`.
+
+**Examiner Q:** *How do you know every page is right, not just the one you looked at?*
+**A:** `render_check.py` renders all 14 page/role combinations in headless Chrome. It fails if any
+label touches an amount without a space, and `--screenshots` saves a PNG of each page
+(`docs/screenshots/`), which were checked by eye.
+
+## Change 2026-11-27: app name Dastarkhwan (D35)
+
+The app is now **Dastarkhwan**, "Food delivery, served smart". A dastarkhwan is the cloth spread
+for a shared meal in Pakistani homes. The name is defined once in `client/src/brand.js`. The
+database is still `food_delivery`, because renaming it would change every script and grant for
+no functional gain.
+

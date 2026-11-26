@@ -3,6 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/ma
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, HOME_FOR_ROLE } from '../auth';
 import { errorText } from '../api';
+import { APP_NAME, TAGLINE } from '../brand';
 
 const DEMOS = ['customer@demo.test', 'owner@demo.test', 'rider@demo.test', 'admin@demo.test'];
 
@@ -34,6 +35,10 @@ export default function Login() {
   return (
     <Box sx={{ maxWidth: 420, mx: 'auto', mt: 4 }}>
       <Paper sx={{ p: 4 }}>
+        <Box sx={{ textAlign: 'center', mb: 3 }}>
+          <Typography variant="h4" component="div" sx={{ fontWeight: 700, color: 'primary.main' }}>{APP_NAME}</Typography>
+          <Typography variant="subtitle1" color="text.secondary">{TAGLINE}</Typography>
+        </Box>
         <Typography variant="h5" gutterBottom>Log in</Typography>
         <Stack component="form" spacing={2} onSubmit={submit}>
           {expired && !error && <Alert severity="info">Your session has expired. Please log in again.</Alert>}

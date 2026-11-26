@@ -1,28 +1,28 @@
-PASS  guest  /restaurants                    
-      text: FoodDash FoodDash Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1652) ~15 min prep min Rs 500 Tareen's Tandoor South As
-PASS  guest  /login                          
-      text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
-PASS  guest  /owner -> login redirect        
-      text: FoodDash FoodDash Restaurants Login Register Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
-PASS  cust   /restaurants/:id (cart+ETA)     
-      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Iqbal's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1652 reviews) Minimum order Rs 500 Delivery ~42 min (ML model, 7.74 km) Mains Chicke
-PASS  cust   /checkout                       
-      text: FoodDash FoodDash Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Chicken Biryani Rs 590 1 × Chicken Tikka Rs 690 Deliver to Home: House 716, Street 26, G-11/2, G-11 Deliver to Promo code Promo cod
-PASS  cust   /checkout, stale token -> login 
-      text: FoodDash FoodDash Restaurants Login Register Log in Your session has expired. Please log in again. Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
-PASS  cust   /orders                         
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100021 27 Nov 2026, 00:23 Iqbal's Tandoor Delivered Rs 1,466 0 min Track 100020 27 Nov 2026, 00:
-PASS  cust   /orders/:id (tracking)          
-      text: FoodDash FoodDash Restaurants My orders Cart customer@demo.test (customer) Logout Order #100021 Delivered Placed 00:23 Accepted 00:23 Preparing 00:23 Ready 00:23 Picked up 00:23 Delivered 00:23 Restaurant: Iqbal's Tandoor Rider: I
-PASS  cust   /owner -> own home              
-      text: FoodDash FoodDash Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1652) ~15 min pr
-PASS  owner  /owner                          
-      text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Incoming orders Show finished No active orders right now. This page refreshes every 5 seconds. # Placed Customer Items Total Status Rider Actions
-PASS  owner  /owner/menu                     
-      text: FoodDash FoodDash Orders Menu owner@demo.test (owner) Logout Menu New item name * New item name * Category Mains Category Price (Rs) * Price (Rs) * Add item Name Category Price (Rs) Available Chicken Biryani main ​ Delete Chicken 
-PASS  rider  /rider                          
-      text: FoodDash FoodDash My jobs rider@demo.test (rider) Logout My jobs Imran Mirza · available No active jobs. New jobs appear here automatically. Recent #100021 Iqbal's Tandoor 27 Nov 2026, 00:23 Delivered #100013 Iqbal's Tandoor 26 No
-PASS  admin  /admin                          
-      text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) Rs 250,880,766 all time Orders 100,003 94,196 delivered Avg order value Rs 2,663 Cancellation rate 5.81%
-PASS  admin  /admin/promos                   
-      text: FoodDash FoodDash Dashboard Promos admin@demo.test (admin) Logout Promotions New promo Code * Code * Type percent Type Value (%) * Value (%) * Max discount (Rs) Max discount (Rs) Min order (Rs) Min order (Rs) Usage limit Usage lim
+PASS  guest  /restaurants                    tab: Restaurants · Dastarkhwan          
+      text: Dastarkhwan Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1653) ~15 min prep min Rs 500 Tareen's Tandoor South Asian, B
+PASS  guest  /login                          tab: Log in · Dastarkhwan               
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
+PASS  guest  /owner -> login redirect        tab: Log in · Dastarkhwan               
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
+PASS  cust   /restaurants/:id (cart+ETA)     tab: Menu · Dastarkhwan                 
+      text: Dastarkhwan Restaurants My orders Cart 2 customer@demo.test (customer) Logout Iqbal's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1653 reviews) Minimum order Rs 500 Delivery ~42 min (ML model, 7.74 km) Mains Chicken Biry
+PASS  cust   /checkout                       tab: Checkout · Dastarkhwan             
+      text: Dastarkhwan Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Chicken Biryani Rs 590 1 × Chicken Tikka Rs 690 Deliver to Home: House 716, Street 26, G-11/2, G-11 Deliver to Promo code Promo code Appl
+PASS  cust   /checkout, stale token -> login tab: Log in · Dastarkhwan               
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Log in Your session has expired. Please log in again. Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123)
+PASS  cust   /orders                         tab: My orders · Dastarkhwan            
+      text: Dastarkhwan Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100024 27 Nov 2026, 00:42 Iqbal's Tandoor Ready Rs 1,466 ~42 min Track 100023 27 Nov 2026, 00:35 Iqbal
+PASS  cust   /orders/:id (tracking)          tab: Order tracking · Dastarkhwan       
+      text: Dastarkhwan Restaurants My orders Cart customer@demo.test (customer) Logout Order #100023 Delivered Placed 00:35 Accepted 00:35 Preparing 00:36 Ready 00:36 Picked up 00:36 Delivered 00:36 Restaurant: Iqbal's Tandoor Rider: Imran M
+PASS  cust   /owner -> own home              tab: Restaurants · Dastarkhwan          
+      text: Dastarkhwan Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1653) ~15 min prep min
+PASS  owner  /owner                          tab: Incoming orders · Dastarkhwan      
+      text: Dastarkhwan Orders Menu owner@demo.test (owner) Logout Incoming orders Show finished # Placed Customer Items Total Status Rider Actions 100024 27 Nov 2026, 00:42 Mehwish Gillani G-11 2x Chicken Biryani, 1x Fresh Salad Rs 1,466 Rea
+PASS  owner  /owner/menu                     tab: Menu management · Dastarkhwan      
+      text: Dastarkhwan Orders Menu owner@demo.test (owner) Logout Menu New item name * New item name * Category Mains Category Price (Rs) * Price (Rs) * Add item Name Category Price (Rs) Available Chicken Biryani main Rs ​ Delete Chicken Tik
+PASS  rider  /rider                          tab: My jobs · Dastarkhwan              
+      text: Dastarkhwan My jobs rider@demo.test (rider) Logout My jobs Imran Mirza · busy Order #100024 Ready Pick up: Iqbal's Tandoor (Blue Area) Deliver to: Mehwish Gillani, House 716, Street 26, G-11/2, G-11 7.74 km Collect cash Rs 1,466 P
+PASS  admin  /admin                          tab: Admin dashboard · Dastarkhwan      
+      text: Dastarkhwan Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) Rs 250.9M Rs 250,882,692, all time Orders 100,005 94,197 delivered Avg order value Rs 2,663 Cancellation rate 
+PASS  admin  /admin/promos                   tab: Promotions · Dastarkhwan           
+      text: Dastarkhwan Dashboard Promos admin@demo.test (admin) Logout Promotions New promo Code * Code * Type percent Type Value (%) * Value (%) * Max discount (Rs) Max discount (Rs) Min order (Rs) Min order (Rs) Usage limit Usage limit Val

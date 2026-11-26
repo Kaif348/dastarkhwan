@@ -1,8 +1,9 @@
 // Restaurant menu + cart, "People also ordered" and estimated delivery time.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Chip, Divider, IconButton, List, ListItem, ListItemText, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Divider, IconButton, List, ListItem, Paper, Stack, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
-import api, { errorText, money } from '../api';
+import api, { errorText, formatRs } from '../api';
+import PriceRow from '../components/PriceRow';
 import { useAuth } from '../auth';
 import { useCart } from '../cart';
 
@@ -51,11 +52,11 @@ export default function RestaurantMenu() {
     <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, alignItems: 'start' }}>
       <Box>
         <Typography variant="h4">{r.name}</Typography>
-        <Stack direction="row" spacing={1} sx={{ my: 1 }} useFlexGap flexWrap="wrap">
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', my: 1 }} useFlexGap>
           <Chip label={`${r.cuisines} · ${r.area}`} />
           <Chip label={r.is_open ? 'Open now' : `Closed (opens ${r.opens_at.slice(0, 5)})`} color={r.is_open ? 'success' : 'default'} />
           {r.rating_avg && <Chip label={`★ ${r.rating_avg} (${r.rating_count} reviews)`} />}
-          {r.min_order > 0 && <Chip variant="outlined" label={`Minimum order ${money(r.min_order)}`} />}
+          {r.min_order > 0 && <Chip variant="outlined" label={`Minimum order ${formatRs(r.min_order)}`} />}
           {eta && <Chip color="secondary" label={`Delivery ~${eta.minutes} min (${eta.source === 'ml' ? 'ML model' : 'estimate'}, ${eta.distance_km} km)`} />}
         </Stack>
         {!canOrder && <Alert severity="warning" sx={{ mb: 2 }}>This restaurant is not taking orders right now.</Alert>}
@@ -64,13 +65,12 @@ export default function RestaurantMenu() {
             <Typography variant="h6">{cat}</Typography>
             <List dense>
               {items.map((m) => (
-                <ListItem key={m.item_id} divider
-                  secondaryAction={
-                    <Button size="small" variant="outlined" disabled={!m.is_available || !canOrder} onClick={() => add(r, m)}>
-                      {m.is_available ? 'Add' : 'Sold out'}
-                    </Button>
-                  }>
-                  <ListItemText primary={m.name} secondary={money(m.price)} />
+                // name left, price right-aligned, then the Add button
+                <ListItem key={m.item_id} divider sx={{ gap: 2 }}>
+                  <PriceRow label={m.name} amount={m.price} sx={{ flex: 1, opacity: m.is_available ? 1 : 0.5 }} />
+                  <Button size="small" variant="outlined" sx={{ minWidth: 84 }} disabled={!m.is_available || !canOrder} onClick={() => add(r, m)}>
+                    {m.is_available ? 'Add' : 'Sold out'}
+                  </Button>
                 </ListItem>
               ))}
             </List>
@@ -89,20 +89,20 @@ export default function RestaurantMenu() {
           ) : (
             <List dense>
               {lines.map((l) => (
-                <ListItem key={l.item_id} disableGutters
-                  secondaryAction={<Typography>{money(l.qty * l.price)}</Typography>}>
+                // [−] qty [+]  name ........ line total
+                <ListItem key={l.item_id} disableGutters>
                   <IconButton size="small" onClick={() => change(l.item_id, -1)}>−</IconButton>
                   <Typography sx={{ mx: 1 }}>{l.qty}</Typography>
                   <IconButton size="small" onClick={() => change(l.item_id, 1)}>+</IconButton>
-                  <ListItemText sx={{ ml: 1, mr: 6 }} primary={l.name} />
+                  <PriceRow label={l.name} amount={l.qty * l.price} sx={{ flex: 1, ml: 1 }} />
                 </ListItem>
               ))}
             </List>
           )}
           <Divider sx={{ my: 1 }} />
-          <Stack direction="row" justifyContent="space-between"><b>Subtotal</b><b>{money(lines.length ? subtotal : 0)}</b></Stack>
+          <PriceRow label="Subtotal" amount={lines.length ? subtotal : 0} bold />
           {lines.length > 0 && belowMin && (
-            <Alert severity="warning" sx={{ mt: 1 }}>Add {money(r.min_order - subtotal)} more to reach the minimum order.</Alert>
+            <Alert severity="warning" sx={{ mt: 1 }}>Add {formatRs(r.min_order - subtotal)} more to reach the minimum order.</Alert>
           )}
           <Button fullWidth variant="contained" sx={{ mt: 2 }} disabled={!lines.length || belowMin || !canOrder}
             onClick={() => navigate(user ? '/checkout' : '/login', { state: { from: '/checkout' } })}>
@@ -115,10 +115,14 @@ export default function RestaurantMenu() {
             <Typography variant="h6">People also ordered</Typography>
             <List dense>
               {recs.map((m) => (
-                <ListItem key={m.item_id} disableGutters
-                  secondaryAction={<Button size="small" disabled={!canOrder} onClick={() => add(r, m)}>Add</Button>}>
-                  <ListItemText primary={m.name}
-                    secondary={`${money(m.price)} · ${Math.round(m.confidence * 100)}% of carts with your items`} />
+                <ListItem key={m.item_id} disableGutters sx={{ gap: 1, alignItems: 'flex-start' }}>
+                  <Box sx={{ flex: 1 }}>
+                    <PriceRow label={m.name} amount={m.price} />
+                    <Typography variant="caption" color="text.secondary">
+                      {Math.round(m.confidence * 100)}% of carts with your items
+                    </Typography>
+                  </Box>
+                  <Button size="small" disabled={!canOrder} onClick={() => add(r, m)}>Add</Button>
                 </ListItem>
               ))}
             </List>

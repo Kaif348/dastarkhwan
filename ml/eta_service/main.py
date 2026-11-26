@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "eta_model.joblib"
 
-app = FastAPI(title="FoodDash ETA service")
+app = FastAPI(title="Dastarkhwan ETA service")
 bundle = None   # loaded once at startup: {"model", "name", "features", "metrics", ...}
 
 

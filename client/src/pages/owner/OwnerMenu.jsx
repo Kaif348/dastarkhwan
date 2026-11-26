@@ -36,7 +36,7 @@ export default function OwnerMenu() {
           <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} sx={{ flex: 1 }}>
             {categories.map((c) => <MenuItem key={c.name} value={c.name}>{c.label}</MenuItem>)}
           </TextField>
-          <TextField label="Price (Rs)" type="number" inputProps={{ step: '1', min: '1' }} value={form.price}
+          <TextField label="Price (Rs)" type="number" slotProps={{ htmlInput: { step: '1', min: '1' } }} value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })} required sx={{ flex: 1 }} />
           <Button type="submit" variant="contained">Add item</Button>
         </Stack>
@@ -45,17 +45,17 @@ export default function OwnerMenu() {
       <Paper sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead>
-            <TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell>Price (Rs)</TableCell><TableCell>Available</TableCell><TableCell /></TableRow>
+            <TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell align="right">Price (Rs)</TableCell><TableCell>Available</TableCell><TableCell /></TableRow>
           </TableHead>
           <TableBody>
             {items.map((m) => (
               <TableRow key={m.item_id} hover>
                 <TableCell>{m.name}</TableCell>
                 <TableCell>{m.category}</TableCell>
-                <TableCell>
-                  <Stack direction="row" spacing={1}>
-                    <TextField size="small" type="number" sx={{ width: 110 }} inputProps={{ step: '1', min: '1' }}
-                      InputProps={{ startAdornment: <InputAdornment position="start">Rs</InputAdornment> }}
+                <TableCell align="right">
+                  <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                    <TextField size="small" type="number" sx={{ width: 110 }} slotProps={{ htmlInput: { step: '1', min: '1' },
+                                  input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }}
                       value={prices[m.item_id] ?? m.price} onChange={(e) => setPrices({ ...prices, [m.item_id]: e.target.value })} />
                     {prices[m.item_id] !== undefined && Number(prices[m.item_id]) !== m.price && (
                       <Button size="small" onClick={() => run(api.put(`/owner/menu-items/${m.item_id}`, { price: Number(prices[m.item_id]) }), `Price of ${m.name} updated`)

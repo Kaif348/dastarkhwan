@@ -1,6 +1,8 @@
 // Layout (top bar) + all routes. Each role sees its own menu links.
 import { AppBar, Badge, Box, Button, Container, Toolbar, Typography } from '@mui/material';
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { APP_NAME, TAGLINE } from './brand';
 import { useAuth, HOME_FOR_ROLE } from './auth';
 import { useCart } from './cart';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -33,7 +35,7 @@ function TopBar() {
     <AppBar position="sticky" elevation={1}>
       <Toolbar sx={{ gap: 1 }}>
         <Typography variant="h6" component={Link} to="/" sx={{ color: 'inherit', textDecoration: 'none', mr: 2, fontWeight: 700 }}>
-          FoodDash
+          {APP_NAME}
         </Typography>
         {LINKS[user?.role || 'guest'].map(([label, to]) => (
           <Button key={to} color="inherit" component={Link} to={to}>{label}</Button>
@@ -60,6 +62,22 @@ function TopBar() {
   );
 }
 
+// Browser tab title per page: "Checkout · Dastarkhwan". First matching prefix wins.
+const PAGE_TITLES = [
+  ['/login', 'Log in'], ['/register', 'Register'], ['/restaurants/', 'Menu'], ['/restaurants', 'Restaurants'],
+  ['/checkout', 'Checkout'], ['/orders/', 'Order tracking'], ['/orders', 'My orders'],
+  ['/owner/menu', 'Menu management'], ['/owner', 'Incoming orders'], ['/rider', 'My jobs'],
+  ['/admin/promos', 'Promotions'], ['/admin', 'Admin dashboard'],
+];
+
+function usePageTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const hit = PAGE_TITLES.find(([prefix]) => pathname.startsWith(prefix));
+    document.title = hit ? `${hit[1]} · ${APP_NAME}` : `${APP_NAME}: ${TAGLINE}`;
+  }, [pathname]);
+}
+
 function Home() {
   const { user } = useAuth();
   return <Navigate to={user ? HOME_FOR_ROLE[user.role] : '/restaurants'} replace />;
@@ -67,6 +85,7 @@ function Home() {
 
 export default function App() {
   const only = (roles, el) => <ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
+  usePageTitle();
   return (
     <>
       <TopBar />

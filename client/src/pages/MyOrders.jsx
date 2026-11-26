@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Chip, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../api';
+import api, { dateTime, errorText, formatRs, STATUS_COLOR, STATUS_LABEL } from '../api';
 
 export default function MyOrders() {
   const [rows, setRows] = useState(null);
@@ -30,7 +30,7 @@ export default function MyOrders() {
                 <TableCell>{dateTime(o.placed_at)}</TableCell>
                 <TableCell>{o.restaurant_name}</TableCell>
                 <TableCell><Chip size="small" label={STATUS_LABEL[o.status]} color={STATUS_COLOR[o.status]} /></TableCell>
-                <TableCell align="right">{money(o.total)}</TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatRs(o.total)}</TableCell>
                 <TableCell>{o.actual_minutes != null ? `${o.actual_minutes} min` : `~${o.predicted_minutes ?? o.estimated_minutes} min`}</TableCell>
                 <TableCell>
                   <Button size="small" component={Link} to={`/orders/${o.order_id}`}>

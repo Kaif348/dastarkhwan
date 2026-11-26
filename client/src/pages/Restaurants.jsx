@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Card, CardActionArea, CardContent, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import api, { errorText, money } from '../api';
+import api, { errorText, formatRs } from '../api';
 
 export default function Restaurants() {
   const [filters, setFilters] = useState({ areas: [], cuisines: [] });
@@ -47,12 +47,12 @@ export default function Restaurants() {
               <CardContent>
                 <Typography variant="h6" noWrap>{r.name}</Typography>
                 <Typography variant="body2" color="text.secondary">{r.cuisines} · {r.area}</Typography>
-                <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} useFlexGap flexWrap="wrap">
+                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mt: 1.5 }} useFlexGap>
                   <Chip size="small" label={r.is_open ? 'Open' : `Closed (${r.opens_at.slice(0, 5)}–${r.closes_at.slice(0, 5)})`}
                         color={r.is_open ? 'success' : 'default'} />
                   <Chip size="small" label={r.rating_avg ? `★ ${r.rating_avg} (${r.rating_count})` : 'No ratings'} />
                   <Chip size="small" label={`~${r.avg_prep_minutes} min prep`} variant="outlined" />
-                  {r.min_order > 0 && <Chip size="small" label={`min ${money(r.min_order)}`} variant="outlined" />}
+                  {r.min_order > 0 && <Chip size="small" label={`min ${formatRs(r.min_order)}`} variant="outlined" />}
                 </Stack>
               </CardContent>
             </CardActionArea>

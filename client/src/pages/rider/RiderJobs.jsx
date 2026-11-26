@@ -1,7 +1,8 @@
 // Rider jobs: active deliveries with Picked up / Delivered buttons.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
-import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
+import api, { dateTime, errorText, formatRs, STATUS_COLOR, STATUS_LABEL } from '../../api';
+import PriceRow from '../../components/PriceRow';
 
 export default function RiderJobs() {
   const [data, setData] = useState(null);
@@ -30,7 +31,7 @@ export default function RiderJobs() {
   if (!data) return <Typography>Loading…</Typography>;
   return (
     <>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
         <Typography variant="h4">My jobs</Typography>
         <Chip label={`${data.rider.full_name} · ${data.rider.status}`} color={data.rider.status === 'busy' ? 'warning' : 'success'} />
       </Stack>
@@ -39,15 +40,15 @@ export default function RiderJobs() {
         {data.active.map((j) => (
           <Card key={j.order_id}>
             <CardContent>
-              <Stack direction="row" justifyContent="space-between">
+              <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
                 <Typography variant="h6">Order #{j.order_id}</Typography>
                 <Chip size="small" label={STATUS_LABEL[j.status]} color={STATUS_COLOR[j.status]} />
               </Stack>
               <Typography><b>Pick up:</b> {j.restaurant_name} ({j.restaurant_area})</Typography>
               <Typography><b>Deliver to:</b> {j.customer_name}, {j.address_line1}, {j.address_area}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {j.distance_km} km · {j.payment_method === 'cash' ? `collect cash ${money(j.total)}` : 'prepaid'}
-              </Typography>
+              <Typography variant="body2" color="text.secondary">{j.distance_km} km</Typography>
+              <PriceRow sx={{ mt: 1 }} bold={j.payment_method === 'cash'} amount={j.total}
+                label={j.payment_method === 'cash' ? 'Collect cash' : `Order total (prepaid, ${j.payment_method})`} />
             </CardContent>
             <CardActions>
               <Button variant="contained" disabled={j.status !== 'ready'} onClick={() => setStatus(j.order_id, 'picked_up')}>Picked up</Button>

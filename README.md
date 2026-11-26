@@ -1,4 +1,9 @@
-# FoodDash: Food Delivery Database Project
+# Dastarkhwan: Food Delivery Database Project
+
+*Food delivery, served smart.*
+
+"Dastarkhwan" is the cloth spread out for a shared meal in Pakistani homes. The app was called
+FoodDash until 2026-11-27 (D35). The database is still named `food_delivery`.
 
 A complete food-delivery system built around a **MySQL 8 database**:
 - a normalized 16-table schema with constraints (ER diagram: `docs/er_diagram.md`)
@@ -102,7 +107,7 @@ The login page has one-click buttons that fill these in.
 | `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400, secondary-cuisine filter, category lookup, Pakistani phone validation, whole-rupee prices/promos, fee formula, PKT session clock | 104/104 |
 | `cd server && npm run test:e2e` | customer orders → owner accepts (rider assigned) → preparing → ready → picked up → delivered → review; plus the checkout address list before/after re-login and a stale token → 401 | 32/32 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | the 8 realism rules + money integrity | see `docs/realism_checks_output.txt` |
-| `python client/tests/render_check.py` | headless-Chrome render of 14 pages/roles, incl. checkout address and stale-token → login (needs API + `npm run preview`) | 14/14 |
+| `python client/tests/render_check.py [--screenshots]` | headless-Chrome render of 14 pages/roles: expected text, tab title, no label glued to a price ("SubtotalRs"), checkout address, stale-token → login. `--screenshots` saves PNGs to `docs/screenshots/` (needs API + `npm run preview`) | 14/14 |
 | `python db/benchmark.py --reset` | index before/after timings → `docs/performance.md` | Q4 >100× faster |
 
 The concurrency test can also be done by hand in two terminals:
