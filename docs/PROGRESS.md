@@ -16,15 +16,16 @@ _Updated after every slice. Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Choices
 - E (S7): 8 views, 4 roles + test users (role test 16/16, [output](roles_test_output.txt)), 12 demo queries ([output](queries_output.txt)),
   admin API (smoke now **81/81**), admin dashboard with Recharts + promo management. Render check 13/13 ([output](ui_render_check.txt)).
 
+- F (S8): `ml/fbt.py` apriori per restaurant: 6,025 rules in item_association ([output](fbt_output.txt)); recommendations endpoint now returns suggestions.
+
 ## In progress
-- F (S8): frequently-bought-together rules (apriori)
+- G (S9): ETA model + FastAPI service
 
 ## Remaining
-- G (S9) ETA model + FastAPI · H (S10) docs
+- H (S10) docs
 
 ## Known issues
 - Role ASSIGNMENT (`db/roles_assign.sql`) needs ROLE_ADMIN: ERROR 1227 as fooddb_app. Run `db/admin_once.sql` once as a MySQL admin. Until then `test_roles.py` applies the same grants directly (D16); all 16 role checks pass either way.
-- `/api/recommendations` returns `[]` until S8 fills `item_association` (expected).
 - `/api/delivery-estimate` uses the formula fallback until S9 provides the ML service (expected).
 
 ## How to run (so far)
@@ -39,5 +40,7 @@ cd server && npm install && npm run seed && npm start      # API on :3000
 npm run test:smoke                                         # (in server/)
 npm run test:e2e                                           # (in server/) E2E checkpoint
 cd client && npm install && npm run dev                    # UI on http://localhost:5173
+python -m pip install -r ml/requirements.txt
+python ml/fbt.py                                           # fills item_association
 python db/tests/concurrency_demo.py
 ```

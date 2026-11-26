@@ -549,3 +549,49 @@ result. The CTE computes `rn` first, and the outer query filters `WHERE rn <= 3`
   - a 14/30/90-day switch
 - **Verified:** smoke test 81/81, and a headless render check found 8 chart surfaces and
   all 32 bars.
+
+---
+
+## S8 — "Frequently bought together" (`ml/fbt.py` → `item_association`)
+
+**What:** Market-basket analysis with mlxtend `apriori` + `association_rules`.
+- 94,055 non-cancelled baskets → 6,125 rules with lift > 1, each seen in ≥ 10 baskets.
+- The top 5 per item are kept: **6,025 rules** in `item_association`
+  (`docs/fbt_output.txt`).
+- The API's `GET /recommendations?items=…` reads them, and the menu page shows them
+  under "People also ordered".
+
+**Why:** Suggesting a likely add-on raises the average order value. The rules come from
+real co-purchase behaviour, not hand-coded pairs. The S2 realism check R6 showed the
+pairs exist; this slice *learns* them back from the data.
+
+**How:**
+1. Load `(order_id, item_id, restaurant_id)` for non-cancelled orders.
+2. **Per restaurant** (DECISIONS D21): `pd.crosstab(order, item) > 0` builds a True/False
+   basket matrix. Then `apriori(min_support=0.01, max_len=2)` finds frequent single items
+   and pairs.
+3. `association_rules(metric='confidence', min_threshold=0.10)`, keeping only
+   1 item ⇒ 1 item rules with `lift > 1` and **pair count ≥ 10 baskets**.
+4. Guard: both items belong to the same restaurant. Then keep the top 5 per antecedent.
+5. `DELETE` + `INSERT` into `item_association` in **one transaction**, so the API never
+   sees a half-written table.
+
+**The three measures (example: Cheeseburger ⇒ Fries at Spence's Burger Co.):**
+- **support** = share of baskets containing both items.
+- **confidence** = P(Fries | Cheeseburger) = **0.65**: 65% of carts with a Cheeseburger also have Fries.
+- **lift** = confidence / P(Fries) = **1.53**: Fries are 53% more likely when there's a
+  Cheeseburger than in a random cart. Lift > 1 means a real association, not just a
+  popular item.
+
+**Bug met on the way:** the first run's "top" rules had 100% confidence, for example
+Dumplings ⇒ Cola. That came from a tiny restaurant where the pair occurred in **one**
+basket: support 0.021 with about 48 baskets. Confidence alone can't tell a pattern from
+luck. Fixed by requiring ≥ 10 co-occurring baskets. The top list is now the real pairs
+(Raita ⇒ Chicken Biryani, Onion Rings ⇒ Double Smash Burger, …).
+
+**Examiner Q:** *Why do some rules show confidence 1.00, and is that suspicious?*
+**A:** In this synthetic data a side such as Raita is only ever added alongside its own
+main, so every basket with Raita also has Biryani: P(Biryani | Raita) = 1. The rule
+in the *useful* direction (Biryani ⇒ Raita) has lower confidence, about 0.55, which is
+the realistic one. With real data you would expect fewer perfect rules. The 10-basket
+minimum makes sure each one is a repeated pattern, not a single order.

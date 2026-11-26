@@ -1,0 +1,18 @@
+Loaded 259,798 order lines from 94,055 non-cancelled orders
+Mined 6,125 one-to-one rules with lift > 1 and >= 10 baskets (restaurants skipped for < 30 baskets: 0); kept 6,025 (top 5 per item, same restaurant)
+item_association now holds 6,025 rules
+
+Top 10 rules by confidence:
+            restaurant if_customer_buys              suggest  support  confidence  lift
+         Garcia's Cafe       Side Salad Chicken Pesto Panini    0.095       1.000 5.448
+Carson's Biryani House            Raita      Chicken Biryani    0.100       1.000 5.000
+        Mills's Bakery      Hash Browns       Breakfast Wrap    0.113       1.000 4.541
+Thompson's Slice House     Caesar Salad    Four Cheese Pizza    0.112       1.000 4.310
+   Taylor's Steakhouse  Mashed Potatoes           Beef Steak    0.136       1.000 4.292
+     Hill's Burger Co.      Onion Rings  Double Smash Burger    0.143       1.000 4.261
+       Woodard's Dhaba            Raita      Chicken Biryani    0.153       1.000 4.083
+         Hall's Bakery      Hash Browns       Breakfast Wrap    0.172       1.000 3.919
+Thompson's Slice House    Chicken Wings    BBQ Chicken Pizza    0.136       1.000 3.906
+        Kelly's Bakery       Side Salad Chicken Pesto Panini    0.154       1.000 3.886
+
+Done in 5.0s
