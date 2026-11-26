@@ -70,7 +70,7 @@ data after the final rebuild (`python rebuild_all.py --test`, seed 42, all steps
 | # | Requirement | Status | Evidence / reason |
 |---|---|---|---|
 | R1 | After each slice: run, fix, update PROGRESS + viva notes, commit; never leave the repo broken | DONE | one commit per slice/fix; full rebuild + all suites pass at HEAD |
-| R2 | After 3 failed fix attempts: log in Known issues and move on | DONE | Known issues 1–5 in PROGRESS (1 resolved) |
+| R2 | After 3 failed fix attempts: log in Known issues and move on | DONE | Known issues 1–5 in PROGRESS (1 and 5 resolved) |
 | R3 | Simple, commented code | DONE | e.g. fee rounding explained in `generate_data.py`, time zone in `server/src/db.js` |
 | R4 | Don't change stack or schema unless required; log it | CHANGED | schema changes all logged: D4, D28, D30, D31 (phone CHECK), D32 (whole-rupee CHECKs). No stack change. Faker was removed, not replaced |
 | R5 | Servers only in the background for tests, then stopped | DONE | API, ETA service and preview stopped after the render check |
@@ -86,6 +86,6 @@ data after the final rebuild (`python rebuild_all.py --test`, seed 42, all steps
 | DECIMAL sizes | `DECIMAL(10,2)` max Rs 99,999,999.99 vs largest order Rs 24,063; revenue sums use `SUM` (DECIMAL(32,2)) |
 | Phones | all 8,000 customers + 350 riders in `0300-00000xx`; README explains why |
 | Addresses | "House 716, Street 26, G-11/2", "House 81, Murree Road, Saddar, Rawalpindi", "Office 1, Plaza 55, Jinnah Avenue, Blue Area" |
-| Time zone | MySQL sessions `+05:00` (smoke: offset 300 min, `placed_at` = Karachi time); Node `TZ=Asia/Karachi`; admin "live" promo chip uses PKT (was UTC) |
+| Time zone | MySQL server default `+05:00` (SET PERSIST, 2026-11-27) and every session `+05:00` (smoke: offset 300 min, `placed_at` = Karachi time); Node `TZ=Asia/Karachi`; admin "live" promo chip uses PKT (was UTC) |
 | Date format | day-first "24 Nov 2026, 13:05" in all tables; chart axes "24 Nov" |
 | Leftover US defaults | sweep for `$`, USD, `+1-`, en_US, US names, MM/DD: none, except the negative tests that check a `+1-555` number is **rejected** |

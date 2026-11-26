@@ -38,7 +38,7 @@ passed 13/13, and the menu page showed "Delivery ~24 min (ML model)".
 2. `SHOW GRANTS FOR <role>` is not available to `fooddb_app` (needs `mysql.user`). The role test prints each test user's own grants instead (D17).
 3. Re-running `data/generate_data.py` empties `users` and `item_association`. Run `rebuild_all.py`, or afterwards `npm run seed` (server/) + `python ml/fbt.py` + `python ml/train_eta.py` (D23).
 4. Each E2E run leaves one real, completed order (0-minute delivery, because it is instant). Such orders are excluded from ML training (D26).
-5. The MySQL **server's** default time zone is still UTC (changing it needs an admin: `SET PERSIST time_zone = '+05:00'`). Every connection this project opens (API pool, SQL tests, concurrency demo) sets `'+05:00'` = Asia/Karachi itself (D32). A plain `mysql` prompt opened by hand shows UTC `NOW()` unless you run `SET time_zone = '+05:00';` first.
+5. ~~The MySQL **server's** default time zone was UTC.~~ **Resolved 2026-11-27:** an admin ran `SET PERSIST time_zone = '+05:00'`, so `@@global.time_zone` is now `+05:00` and a plain `mysql` prompt shows Pakistan time. Every connection this project opens (API pool, SQL tests, concurrency demo) still sets `'+05:00'` itself (D32), so the project also works on a server left at UTC. Smoke rerun afterwards: 104/104.
 
 ## How to run (summary)
 ```
