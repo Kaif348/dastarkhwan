@@ -6,8 +6,8 @@ Imagine recording every order line in one spreadsheet:
 
 | order_id | placed_at | customer_name | customer_email | customer_phone | address | restaurant_name | restaurant_area | opens_at | item_name | item_price | qty | rider_name | promo_code | discount | status | rating |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 501 | 2026-11-20 19:04 | Daniel Wright | daniel@… | +1-555-… | 12 Elm St, Westfield | Spence's Burger Co. | Westfield | 00:00 | Cheeseburger | 8.20 | 2 | Michelle Bell | WELCOME10 | 1.64 | delivered | 5 |
-| 501 | 2026-11-20 19:04 | Daniel Wright | daniel@… | +1-555-… | 12 Elm St, Westfield | Spence's Burger Co. | Westfield | 00:00 | Fries | 2.55 | 2 | Michelle Bell | WELCOME10 | 1.64 | delivered | 5 |
+| 501 | 2026-11-20 19:04 | Shane Gomez | shane@… | +1-555-… | 12 Elm St, Blue Area | Mccarty's Tandoor | Blue Area | 00:00 | Mutton Karahi | 12.65 | 2 | Megan Moses | WELCOME10 | 2.86 | delivered | 5 |
+| 501 | 2026-11-20 19:04 | Shane Gomez | shane@… | +1-555-… | 12 Elm St, Blue Area | Mccarty's Tandoor | Blue Area | 00:00 | Garlic Naan | 1.65 | 2 | Megan Moses | WELCOME10 | 2.86 | delivered | 5 |
 
 This works, but it has three kinds of **anomalies**:
 - **Update anomaly:** a customer changes their phone number, and it must be changed on
@@ -18,7 +18,7 @@ This works, but it has three kinds of **anomalies**:
 ## 1NF: atomic values, no repeating groups, a key
 
 - Every cell holds **one** value. The order's items are separate rows, not a
-  comma-separated list such as "2×Cheeseburger, 2×Fries".
+  comma-separated list such as "2×Mutton Karahi, 2×Garlic Naan".
 - The address is split into `line1`, `area`, `lat`, `lng` so that it can be searched and
   used for distances.
 - Each row is identified by a key: here **(order_id, item_name)**.
@@ -58,7 +58,7 @@ nothing but the key**. The result is the 11 core tables in `db/schema.sql`, plus
 
 | Column | Looks redundant because… | Why it is intentional |
 |---|---|---|
-| `order_items.unit_price` | the price is also in `menu_items.price` | **Historical snapshot.** `menu_items.price` is today's price. `unit_price` is the price *at the moment of the order*. If the owner raises the Cheeseburger to 9.00, last month's bill must still say 8.20. They are **two different facts**, so this isn't duplication. |
+| `order_items.unit_price` | the price is also in `menu_items.price` | **Historical snapshot.** `menu_items.price` is today's price. `unit_price` is the price *at the moment of the order*. If the owner raises the Mutton Karahi to 13.50, last month's bill must still say 12.65. They are **two different facts**, so this isn't duplication. |
 | `orders.subtotal / discount / delivery_fee / total` | could be recomputed from `order_items` | Same reason: the amount actually charged is a legal and financial record. It must not change if a promo or fee formula changes later. Integrity check: `realism_checks.sql` verifies `total = subtotal − discount + fee` and `subtotal = Σ qty × unit_price` (0 bad rows). |
 | `orders.distance_km`, `estimated_minutes` | derivable from coordinates | Snapshot of what was calculated and promised at order time. Addresses can be edited later. |
 | `restaurants.rating_avg / rating_count` | derivable from `reviews` | **Performance cache.** It is shown on every restaurant listing, and computing `AVG()` over thousands of reviews per request is wasteful. It's kept exact by the review triggers, which recompute the average on insert, update and delete, so it can't drift. |

@@ -19,9 +19,14 @@ Realism rules built in (each one is checked by data/realism_checks.sql):
   R6 co-purchase     : each main has a "usual" side and drink (burger + fries)
   R7 distance        : delivery time grows with distance (+ peak-hour kitchen load)
   R8 ratings         : late deliveries get lower ratings
+
+Geography: 8 real areas (F-7, F-10, G-9, G-11, I-8, E-11, Blue Area, Saddar (Rawalpindi))
+from data/areas.json. Restaurants, addresses and riders are placed near their area's
+centre and clamped to lat 33.55-33.75, lng 72.95-73.15 (checked by data/check_areas.py).
 """
 import argparse
 import configparser
+import json
 import math
 import random
 import sys
@@ -42,12 +47,15 @@ N_RESTAURANTS = 200
 N_RIDERS = 350
 START = datetime(2026, 5, 29)          # 180 days ending 2026-11-24 23:59
 DAYS = 180
-CITY_LAT, CITY_LNG = 31.520, 74.350    # arbitrary city centre
 BATCH = 5_000
 
-AREAS = ["Old Town", "Riverside", "University Quarter", "Market Square", "Green Park",
-         "Hillcrest", "Lakeside", "Station Road", "Westfield", "Northgate", "Eastwood",
-         "Harbour View"]
+# Delivery areas: 7 Islamabad sectors + Saddar (Rawalpindi), with approximate real
+# centres. One shared file, so the API uses exactly the same list (server/src/areas.js).
+_AREA_FILE = json.loads((ROOT / "data" / "areas.json").read_text(encoding="utf-8"))
+AREA_CENTRE = {a["name"]: (a["lat"], a["lng"]) for a in _AREA_FILE["areas"]}
+AREAS = list(AREA_CENTRE)
+BOUNDS = _AREA_FILE["bounds"]          # lat 33.55-33.75, lng 72.95-73.15
+SPREAD_LAT, SPREAD_LNG = 0.006, 0.007  # 1 sigma ~ 0.65 km; a sector is ~2 km across
 
 # Hour-of-day demand curve (R1).
 HOUR_WEIGHTS = [0.6, 0.3, 0.15, 0.1, 0.1, 0.15, 0.4, 0.9, 1.5, 1.4, 1.3, 2.5,
@@ -190,12 +198,13 @@ def generate(n_orders: int):
     fake = Faker("en_US")
     Faker.seed(SEED)
 
-    area_centre = {a: (CITY_LAT + rng.uniform(-0.06, 0.06), CITY_LNG + rng.uniform(-0.07, 0.07))
-                   for a in AREAS}
-
     def point_in(area):
-        la, ln = area_centre[area]
-        return round(la + rng.gauss(0, 0.007), 6), round(ln + rng.gauss(0, 0.008), 6)
+        """A random point near the area's centre (normal spread), kept inside the
+        service bounding box so no point can land outside Islamabad/Rawalpindi."""
+        la, ln = AREA_CENTRE[area]
+        lat = min(max(la + rng.gauss(0, SPREAD_LAT), BOUNDS["lat_min"]), BOUNDS["lat_max"])
+        lng = min(max(ln + rng.gauss(0, SPREAD_LNG), BOUNDS["lng_min"]), BOUNDS["lng_max"])
+        return round(lat, 6), round(lng, 6)
 
     before_start = lambda: START - timedelta(days=rng.randint(30, 400), minutes=rng.randint(0, 1439))
 

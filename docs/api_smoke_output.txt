@@ -5,40 +5,44 @@ PASS  200 POST   /api/auth/login                           login customer@demo.t
 PASS  200 POST   /api/auth/login                           login owner@demo.test
 PASS  200 POST   /api/auth/login                           login rider@demo.test
 PASS  200 POST   /api/auth/login                           login admin@demo.test
-PASS  200 GET    /api/me                                   me (customer)  -> Daniel Wright / customer
+PASS  200 GET    /api/me                                   me (customer)  -> Shane Gomez / customer
 PASS  401 GET    /api/me                                   me without token -> 401  -> Login required
 PASS  401 GET    /api/me                                   me with bad token -> 401  -> Invalid or expired token
 PASS  201 POST   /api/auth/register                        register new customer  -> user 5, customer 8005
 PASS  409 POST   /api/auth/register                        register same email -> 409  -> Email is already registered
+PASS  400 POST   /api/auth/register                        register unknown area -> 400  -> area must be one of: Blue Area, E-11, F-7, F-10, G-9, G-11, I-8, Saddar (Rawalpindi)
+PASS  400 POST   /api/auth/register                        register outside Islamabad/Rawalpindi -> 400  -> Address is outside the delivery area (Islamabad / Rawalpindi)
 PASS  400 POST   /api/auth/register                        register missing fields -> 400  -> Missing field(s): full_name, phone, password, address
 
 === browsing (public) ===
 PASS  200 GET    /api/me                                   owner me
-PASS  200 GET    /api/restaurants/filters                  restaurant filters  -> 12 areas, 6 cuisines
-PASS  200 GET    /api/restaurants                          list restaurants  -> 100 restaurants, first: Short's Pizzeria
-PASS  200 GET    /api/restaurants?area=Eastwood&cuisine=Pizza filter by area + cuisine  -> 6 rows
-PASS  check                                                filter really applied  -> Eastwood / Pizza
-PASS  200 GET    /api/restaurants?search=Spence            search by name  -> Spence's Burger Co.; Spence's Dragon Kitchen
+PASS  200 GET    /api/restaurants/filters                  restaurant filters  -> 8 areas (Blue Area, E-11, F-7, F-10, G-9, G-11, I-8, Saddar (Rawalpindi)), 6 cuisines
+PASS  check                                                exactly the 8 real areas
+PASS  400 GET    /api/restaurants?area=Old%20Town          filter by unknown area -> 400  -> Unknown area 'Old Town'
+PASS  200 GET    /api/restaurants                          list restaurants  -> 100 restaurants, first: Ware's Dhaba
+PASS  200 GET    /api/restaurants?area=Blue%20Area&cuisine=Pizza filter by area + cuisine  -> 2 rows
+PASS  check                                                filter really applied  -> Blue Area / Pizza
+PASS  200 GET    /api/restaurants/22                       restaurant detail + menu  -> Mccarty's Tandoor: 13 items, open=true
+PASS  200 GET    /api/restaurants?search=Mccarty           search by name ("Mccarty")  -> Mccarty's Tandoor
 PASS  check                                                search results contain the term
-PASS  200 GET    /api/restaurants/38                       restaurant detail + menu  -> Spence's Burger Co.: 13 items, open=true
 PASS  404 GET    /api/restaurants/999999                   unknown restaurant -> 404  -> Restaurant not found
 PASS  400 GET    /api/restaurants/abc                      bad id -> 400  -> Invalid id
 
 === customer helpers ===
 PASS  200 GET    /api/addresses                            my addresses  -> 1 address(es)
 PASS  403 GET    /api/addresses                            addresses as owner -> 403  -> Forbidden: requires role customer
-PASS  200 POST   /api/delivery-estimate                    delivery estimate  -> 24 min via fallback, 1.11 km
-PASS  200 GET    /api/recommendations?items=476            recommendations (cart with a main)  -> 3 suggestion(s): Fries
+PASS  200 POST   /api/delivery-estimate                    delivery estimate  -> 47 min via fallback, 7.74 km
+PASS  200 GET    /api/recommendations?items=269            recommendations (cart with a main)  -> 2 suggestion(s): Raita
 PASS  200 GET    /api/recommendations?items=               recommendations (empty cart) -> []  -> []
 PASS  200 POST   /api/promos/validate                      promo WELCOME10 valid  -> discount 2
 PASS  400 POST   /api/promos/validate                      promo expired -> 400 (SIGNAL)  -> Promo code has expired
 PASS  400 POST   /api/promos/validate                      promo unknown -> 400 (SIGNAL)  -> Promo code not found
 
 === orders ===
-PASS  201 POST   /api/orders                               place order (CALL place_order)  -> order 100012, total 20.38, predicted 24 min (fallback)
-PASS  check                                                predicted_minutes saved  -> 24
+PASS  201 POST   /api/orders                               place order (CALL place_order)  -> order 100012, total 21.3, predicted 47 min (fallback)
+PASS  check                                                predicted_minutes saved  -> 47
 PASS  200 GET    /api/restaurants/1                        restaurant 1 menu
-PASS  400 POST   /api/orders                               item from another restaurant -> 400 (SIGNAL)  -> Item 3 does not belong to this restaurant
+PASS  400 POST   /api/orders                               item from another restaurant -> 400 (SIGNAL)  -> Item 1 does not belong to this restaurant
 PASS  403 POST   /api/orders                               order as owner -> 403  -> Forbidden: requires role customer
 PASS  200 GET    /api/orders/mine                          my orders  -> 50 orders, newest 100012
 PASS  200 GET    /api/orders/100012                        order detail + history  -> placed, 2 lines, history: placed
@@ -61,6 +65,7 @@ PASS  400 PATCH  /api/rider/orders/100012/status           picked_up before read
 PASS  400 PATCH  /api/rider/orders/100012/status           rider bad status -> 400  -> status must be picked_up or delivered
 PASS  200 PATCH  /api/rider/location                       rider location update
 PASS  200 PATCH  /api/rider/location                       rider location restore
+PASS  400 PATCH  /api/rider/location                       rider location outside Islamabad/Rawalpindi -> 400  -> Location is outside the delivery area (Islamabad / Rawalpindi)
 PASS  400 PATCH  /api/rider/location                       rider location out of range -> 400  -> lat/lng out of range
 PASS  200 PATCH  /api/owner/orders/100012/status           owner cancels order  -> cancelled, payment refunded
 PASS  200 GET    /api/rider/jobs                           rider status after cancel  -> rider is available
@@ -68,29 +73,29 @@ PASS  check                                                rider freed by trigge
 
 === reviews ===
 PASS  400 POST   /api/orders/100012/review                 review cancelled order -> 400 (trigger)  -> Only delivered orders can be reviewed
-PASS  201 POST   /api/orders/98534/review                  review delivered order
-PASS  409 POST   /api/orders/98534/review                  review twice -> 409  -> This order has already been reviewed
-PASS  400 POST   /api/orders/98534/review                  rating out of range -> 400  -> rating must be 1-5
+PASS  201 POST   /api/orders/99784/review                  review delivered order
+PASS  409 POST   /api/orders/99784/review                  review twice -> 409  -> This order has already been reviewed
+PASS  400 POST   /api/orders/99784/review                  rating out of range -> 400  -> rating must be 1-5
 
 === owner menu CRUD ===
 PASS  200 GET    /api/owner/menu-items                     list menu items  -> 13 items
-PASS  201 POST   /api/owner/menu-items                     create menu item  -> item 2575
-PASS  200 PUT    /api/owner/menu-items/2575                update menu item  -> price 11.5, available false
+PASS  201 POST   /api/owner/menu-items                     create menu item  -> item 2579
+PASS  200 PUT    /api/owner/menu-items/2579                update menu item  -> price 11.5, available false
 PASS  400 POST   /api/owner/menu-items                     invalid price -> 400  -> price must be > 0
-PASS  404 PUT    /api/owner/menu-items/3                   other restaurant's item -> 404  -> Menu item not found
-PASS  204 DELETE /api/owner/menu-items/2575                delete menu item
-PASS  409 DELETE /api/owner/menu-items/476                 delete item with order history -> 409  -> Item appears in past orders; mark it unavailable instead
+PASS  404 PUT    /api/owner/menu-items/1                   other restaurant's item -> 404  -> Menu item not found
+PASS  204 DELETE /api/owner/menu-items/2579                delete menu item
+PASS  409 DELETE /api/owner/menu-items/269                 delete item with order history -> 409  -> Item appears in past orders; mark it unavailable instead
 
 === admin (views) ===
 PASS  403 GET    /api/admin/kpis                           admin endpoint as owner -> 403  -> Forbidden: requires role admin
-PASS  200 GET    /api/admin/kpis                           kpis (v_kpi_summary)  -> revenue 2414121.72, orders 100001, AOV 25.67, cancel 5.95%, 35 min
+PASS  200 GET    /api/admin/kpis                           kpis (v_kpi_summary)  -> revenue 2357423.52, orders 100001, AOV 25.03, cancel 5.81%, 33.5 min
 PASS  200 GET    /api/admin/sales-daily?days=14            sales-daily (v_daily_sales)  -> 14 days, last 2026-11-26
 PASS  200 GET    /api/admin/orders-hourly                  orders-hourly (v_hourly_orders)  -> 24 hours
-PASS  200 GET    /api/admin/top-restaurants?limit=3        top-restaurants (v_restaurant_performance)  -> Short's Pizzeria #1 in Eastwood; King's Biryani House #1 in Harbour View; Dean's Dragon Kitchen #1 in Riverside
-PASS  200 GET    /api/admin/top-items?limit=3              top-items (v_top_items)  -> Garlic Bread, Margherita Pizza, Veggie Supreme Pizza
-PASS  200 GET    /api/admin/delivery-accuracy?days=7       delivery-accuracy (v_delivery_accuracy)  -> 7 days, overall MAE model 4.39
+PASS  200 GET    /api/admin/top-restaurants?limit=3        top-restaurants (v_restaurant_performance)  -> Ware's Dhaba #1 in F-7; Moran's Burger Co. #1 in G-11; Fischer's Grill #1 in G-9
+PASS  200 GET    /api/admin/top-items?limit=3              top-items (v_top_items)  -> Garlic Naan, Plain Naan, Fries
+PASS  200 GET    /api/admin/delivery-accuracy?days=7       delivery-accuracy (v_delivery_accuracy)  -> 7 days, overall MAE model 4.45
 PASS  200 GET    /api/admin/promos                         list promos  -> 26 promos
-PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE89010 id 30
+PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE54387 id 30
 PASS  400 POST   /api/admin/promos                         bad promo (percent > 100) -> 400 (CHECK)  -> Invalid value: Check constraint 'chk_promotions_percent' is violated.
 PASS  200 PUT    /api/admin/promos/30                      update promo  -> value 20, active false
 PASS  204 DELETE /api/admin/promos/30                      delete promo
@@ -100,4 +105,4 @@ PASS  409 DELETE /api/admin/promos/1                       delete used promo -> 
 PASS  404 GET    /api/nope                                 unknown route -> 404  -> Not found
 PASS  200 GET    /api/me                                   admin token works for /me  -> admin
 
-82/82 passed, 0 failed
+87/87 passed, 0 failed

@@ -2,6 +2,7 @@
 const express = require('express');
 const { query } = require('../db');
 const { HttpError, toId } = require('../errors');
+const { AREA_NAMES, isArea } = require('../areas');
 
 const router = express.Router();
 
@@ -9,6 +10,7 @@ const router = express.Router();
 // Each filter is optional: "? IS NULL OR col = ?" switches it off when not given.
 router.get('/', async (req, res) => {
   const area = req.query.area || null;
+  if (area !== null && !isArea(area)) throw new HttpError(400, `Unknown area '${area}'`);
   const cuisine = req.query.cuisine || null;
   const search = req.query.search ? `%${req.query.search}%` : null;
   const rows = await query(
@@ -27,11 +29,12 @@ router.get('/', async (req, res) => {
   res.json(rows.map((r) => ({ ...r, is_open: Boolean(r.is_open) })));
 });
 
-// GET /api/restaurants/filters -> distinct areas and cuisines for the filter dropdowns
+// GET /api/restaurants/filters -> areas and cuisines for the filter dropdowns.
+// Areas come from the fixed list (data/areas.json), so the dropdown always shows
+// the 8 real areas in a stable order; cuisines come from the data.
 router.get('/filters', async (req, res) => {
-  const areas = await query('SELECT DISTINCT area FROM restaurants WHERE is_active ORDER BY area');
   const cuisines = await query('SELECT DISTINCT cuisine FROM restaurants WHERE is_active ORDER BY cuisine');
-  res.json({ areas: areas.map((r) => r.area), cuisines: cuisines.map((r) => r.cuisine) });
+  res.json({ areas: AREA_NAMES, cuisines: cuisines.map((r) => r.cuisine) });
 });
 
 // GET /api/restaurants/:id -> restaurant + full menu (unavailable items flagged)

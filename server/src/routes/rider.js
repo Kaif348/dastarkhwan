@@ -5,6 +5,7 @@ const { HttpError, requireFields, toId } = require('../errors');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { setStatus } = require('../services/orderFlow');
 const { loadOrder } = require('./orders');
+const { inBounds } = require('../areas');
 
 const router = express.Router();
 router.use(authenticate, requireRole('rider'));
@@ -50,6 +51,7 @@ router.patch('/location', async (req, res) => {
   const lat = Number(req.body.lat);
   const lng = Number(req.body.lng);
   if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) throw new HttpError(400, 'lat/lng out of range');
+  if (!inBounds(lat, lng)) throw new HttpError(400, 'Location is outside the delivery area (Islamabad / Rawalpindi)');
   await query('UPDATE riders SET lat = ?, lng = ? WHERE rider_id = ?', [lat, lng, req.user.rider_id]);
   res.json({ rider_id: req.user.rider_id, lat, lng });
 });

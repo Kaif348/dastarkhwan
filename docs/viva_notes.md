@@ -127,17 +127,17 @@ identical, so before/after timings compare the same data.
    history obeys the same rules `place_order` will enforce.
 8. Recomputes the `rating_avg` cache once, at the end of the load, then runs `ANALYZE TABLE`.
 
-**Results** (current data, after the S4 rebuild with per-kitchen prep times; `docs/realism_checks_output.txt`):
+**Results** (current data: real Islamabad/Rawalpindi areas, D29; `docs/realism_checks_output.txt`):
 | Rule | Result |
 |------|--------|
-| R1 hours | peaks at 13:00 (9.8%) and 20:00 (12.2%); 04:00 = 0.2% |
-| R2 weekend | 688 orders/day on weekends vs 498 on weekdays (+38%) |
-| R3 popularity | top 10 restaurants (5%) = 35.4% of orders |
-| R4 cancellations | 5.95% overall; peak 7.14% vs off-peak 4.68% |
-| R5 promos | 20.9% of orders, average discount 2.75 |
-| R6 pairs | top pairs: Margherita/Pepperoni Pizza + Garlic Bread, Kebab Platter + Naan, Burger + Fries |
-| R7 distance | 0–2 km: 26.4 min → 8+ km: 49.5 min |
-| R8 ratings | on time 4.40★ → 20+ min late 2.16★ (64% are 1–2★) |
+| R1 hours | peaks at 13:00 (9.7%) and 20:00 (12.2%); 04:00 = 0.2% |
+| R2 weekend | 683 orders/day on weekends vs 500 on weekdays (+37%) |
+| R3 popularity | top 10 restaurants (5%) = 41.0% of orders |
+| R4 cancellations | 5.81% overall; peak 7.04% vs off-peak 4.50% |
+| R5 promos | 20.2% of orders, average discount 2.73 |
+| R6 pairs | top pairs: Daal Makhani + Plain Naan, Mutton Karahi + Garlic Naan, Chicken Biryani + Raita, Cheeseburger + Fries |
+| R7 distance | 0–2 km: 25.5 min → 8+ km: 50.2 min |
+| R8 ratings | on time 4.44★ → 20+ min late 2.16★ (64% are 1–2★) |
 
 (The first S2 run, before the rebuild, gave the same patterns with slightly different numbers, e.g. top-10 share 45%.)
 
@@ -559,8 +559,8 @@ result. The CTE computes `rn` first, and the outer query filters `WHERE rn <= 3`
 ## S8 — "Frequently bought together" (`ml/fbt.py` → `item_association`)
 
 **What:** Market-basket analysis with mlxtend `apriori` + `association_rules`.
-- 94,055 non-cancelled baskets → 6,125 rules with lift > 1, each seen in ≥ 10 baskets.
-- The top 5 per item are kept: **6,025 rules** in `item_association`
+- 94,193 non-cancelled baskets → 5,965 rules with lift > 1, each seen in ≥ 10 baskets.
+- The top 5 per item are kept: **5,854 rules** in `item_association`
   (`docs/fbt_output.txt`).
 - The API's `GET /recommendations?items=…` reads them, and the menu page shows them
   under "People also ordered".
@@ -580,11 +580,11 @@ pairs exist; this slice *learns* them back from the data.
 5. `DELETE` + `INSERT` into `item_association` in **one transaction**, so the API never
    sees a half-written table.
 
-**The three measures (example: Cheeseburger ⇒ Fries at Spence's Burger Co.):**
-- **support** = share of baskets containing both items.
-- **confidence** = P(Fries | Cheeseburger) = **0.65**: 65% of carts with a Cheeseburger also have Fries.
-- **lift** = confidence / P(Fries) = **1.53**: Fries are 53% more likely when there's a
-  Cheeseburger than in a random cart. Lift > 1 means a real association, not just a
+**The three measures (example: Mutton Karahi ⇒ Garlic Naan at Mccarty's Tandoor):**
+- **support** = share of baskets containing both items = **0.17**.
+- **confidence** = P(Garlic Naan | Mutton Karahi) = **0.64**: 64% of carts with a Mutton Karahi also have Garlic Naan.
+- **lift** = confidence / P(Garlic Naan) = **2.03**: Garlic Naan is about twice as likely when there's a
+  Mutton Karahi than in a random cart. Lift > 1 means a real association, not just a
   popular item.
 
 **Bug met on the way:** the first run's "top" rules had 100% confidence, for example
@@ -612,15 +612,15 @@ order time: `distance_km`, `hour`, `day_of_week`, `is_weekend`, `avg_prep_minute
   estimate and `orders.predicted_minutes`.
 - Results are in `docs/ml_results.md`.
 
-| Model (test period, 20,241 orders) | MAE | R² |
+| Model (test period, 20,298 orders) | MAE | R² |
 |---|---:|---:|
-| **GradientBoostingRegressor (chosen)** | **4.40 min** | **0.676** |
-| LinearRegression | 5.00 | 0.619 |
-| baseline: old formula 18 + 2.6·km | 8.01 | 0.153 |
-| baseline: API fallback avg_prep + 4·km | 5.58 | 0.542 |
+| **GradientBoostingRegressor (chosen)** | **4.46 min** | **0.662** |
+| LinearRegression | 5.05 | 0.603 |
+| baseline: old formula 18 + 2.6·km | 7.16 | 0.275 |
+| baseline: API fallback avg_prep + 4·km | 5.66 | 0.520 |
 
 **Why:** The old estimate ignored kitchen speed, rush hour and order size, and it was
-off by 8 minutes on average. The model cuts that error by **45%**. Customers get honest
+off by 7 minutes on average. The model cuts that error by **38%**. Customers get honest
 ETAs, and late deliveries are what drive bad ratings (S2 rule R8).
 
 **How:**
@@ -649,7 +649,7 @@ time in a non-linear way: it peaks at lunch and dinner and is quiet at night, so
 "+1 hour" has no single meaning. Boosting builds many small decision trees, each
 correcting the previous ones' errors. Trees can split on `hour ∈ {12, 13, 19, 20, 21}`
 and capture interactions such as "busy kitchen *and* peak hour". That's why MAE drops
-from 5.00 to 4.40. The linear model is still useful for explaining: its coefficients
+from 5.05 to 4.46. The linear model is still useful for explaining: its coefficients
 (`docs/ml_results.md`) show about +3 min per km.
 
 **Examiner Q2:** *Is there any data leakage?*
@@ -911,3 +911,39 @@ columns; with the transition trigger dropped or bypassed for the migration, beca
 `confirmed → accepted` is not a legal business transition); (3) `MODIFY` again without
 `'confirmed'`. Removing a value that rows still use would fail in strict mode
 (1265 Data truncated), which is the same error the X7 test checks.
+
+---
+
+## Change 2026-11-26: real Islamabad / Rawalpindi areas (D29)
+
+**What:** the 8 delivery areas are now real localities: **F-7, F-10, G-9, G-11, I-8, E-11,
+Blue Area** (Islamabad) and **Saddar (Rawalpindi)**. Each has an approximate real centre in
+`data/areas.json`. Every restaurant, address and rider is a point near its area's centre,
+inside lat 33.55–33.75, lng 72.95–73.15.
+
+**Why:** distances, delivery fees, ETAs and the "nearest rider" logic should run on a
+believable map. Saddar is ~10 km south of the Islamabad sectors, which makes distance
+matter (R7: 0–2 km = 25.5 min, 8+ km = 50.2 min).
+
+**How:**
+1. **One source of truth:** `data/areas.json` (names, centres, bounding box). The generator
+   reads it, and so does the API (`server/src/areas.js`).
+2. **Generator:** `point_in(area)` = centre + Gaussian noise (σ ≈ 0.65 km), then clamped
+   to the box, so a rare outlier can never leave the city.
+3. **Regenerated with seed 42**, not patched with UPDATE, because each order's
+   `distance_km`, fee, estimate and `actual_minutes` were computed from the coordinates.
+4. **API:** `/restaurants/filters` returns the fixed list of 8; an unknown `area` gets 400;
+   register uses the real centre when no lat/lng is given; register and
+   `PATCH /rider/location` reject points outside the box (400).
+5. **React:** the Area dropdowns (restaurant list, register) already read `/filters`, so
+   they show the new names with no code change.
+6. **Proof:** `data/check_areas.py`: 0 points outside the box; max distance from an area
+   centre 3.09 km (average 0.83 km). Smoke tests cover the new 400s (87/87).
+
+**Examiner Q:** *Why not just UPDATE the coordinates to the new areas?*
+**A:** Because coordinates are not the only facts that depend on location. `distance_km`,
+`delivery_fee`, `estimated_minutes` and `actual_minutes` were all derived from the old
+positions when each order was generated. An UPDATE would move the restaurants but leave
+100,000 orders claiming distances and delivery times that no longer match the map, and the
+ETA model would then learn from inconsistent data. The generator is seeded, so
+regenerating is cheap and reproducible, and keeps every derived number consistent.

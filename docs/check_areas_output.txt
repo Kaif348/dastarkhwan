@@ -1,0 +1,23 @@
+table       area                     rows  avg km  max km  centre
+restaurants Blue Area                  15    0.75    1.54  33.7110, 73.0675
+restaurants E-11                       29    0.90    1.89  33.6985, 72.9765
+restaurants F-7                        25    0.84    1.77  33.7215, 73.0560
+restaurants F-10                       22    0.82    1.65  33.6955, 73.0135
+restaurants G-9                        24    0.89    2.25  33.6880, 73.0310
+restaurants G-11                       34    0.89    1.56  33.6685, 72.9975
+restaurants I-8                        24    0.90    1.71  33.6685, 73.0760
+restaurants Saddar (Rawalpindi)        27    0.78    1.55  33.5960, 73.0510
+restaurants outside the box             0
+addresses   Blue Area                1541    0.82    2.34  33.7110, 73.0675
+addresses   E-11                     1563    0.83    2.58  33.6985, 72.9765
+addresses   F-7                      1537    0.82    2.48  33.7215, 73.0560
+addresses   F-10                     1399    0.83    3.09  33.6955, 73.0135
+addresses   G-9                      1521    0.83    2.50  33.6880, 73.0310
+addresses   G-11                     1472    0.82    2.35  33.6685, 72.9975
+addresses   I-8                      1486    0.83    2.70  33.6685, 73.0760
+addresses   Saddar (Rawalpindi)      1530    0.83    2.67  33.5960, 73.0510
+addresses   outside the box             0
+riders      (nearest centre)          350    0.83    2.11
+riders      outside the box             0
+
+GEOGRAPHY CHECK: PASS (all points inside the box, all within 3.5 km of their centre)

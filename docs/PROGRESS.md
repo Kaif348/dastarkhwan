@@ -1,19 +1,20 @@
 # Progress
 
-_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D28)._
+_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D29)._
 
 ## Done (all slices A–H)
 | Slice | Result | Evidence |
 |---|---|---|
 | S0–S3 | schema, seeded data, procedures, triggers | place_order **16/16**, triggers **47/47** |
 | A | two-session concurrency demo | **2/2 PASS**: [concurrency_demo_output.txt](concurrency_demo_output.txt) |
-| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **82/82**: [api_smoke_output.txt](api_smoke_output.txt) |
+| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **87/87**: [api_smoke_output.txt](api_smoke_output.txt) |
 | C (S5) | React customer flow | `npm run build` OK |
 | D (S6) | owner + rider pages; **E2E checkpoint** | E2E **26/26 PASS**: [e2e_output.txt](e2e_output.txt); render check **13/13**: [ui_render_check.txt](ui_render_check.txt) |
 | E (S7) | 8 views, 4 roles, 12 demo queries, admin API + Recharts dashboard + promos | roles **16/16**: [roles_test_output.txt](roles_test_output.txt); [queries_output.txt](queries_output.txt) |
-| F (S8) | apriori "people also ordered" | **6,025 rules**: [fbt_output.txt](fbt_output.txt) |
-| G (S9) | ETA model + FastAPI | GBR **MAE 4.40 min** vs formula 8.01: [ml_results.md](ml_results.md) |
+| F (S8) | apriori "people also ordered" | **5,854 rules**: [fbt_output.txt](fbt_output.txt) |
+| G (S9) | ETA model + FastAPI | GBR **MAE 4.46 min** vs formula 7.16: [ml_results.md](ml_results.md) |
 | H (S10) | performance, normalization, ER, viva notes, README | Q4 **~185× faster** with indexes: [performance.md](performance.md) |
+| fix (D29) | 8 real areas (Islamabad sectors + Saddar, Rawalpindi), regenerated with seed 42 | geography check **PASS**: [check_areas_output.txt](check_areas_output.txt); all suites pass |
 | fix (D28) | status `confirmed` → `accepted`; brief audit: [brief_audit.md](brief_audit.md) | rebuilt from empty schema; all suites pass incl. 2 new guard tests: [status_enum_check.txt](status_enum_check.txt) |
 
 Final full check: `python rebuild_all.py --test` rebuilt everything from an empty schema
@@ -52,7 +53,7 @@ cd client && npm run dev                                           # terminal 3:
 Get-Service MySQL84                                   # Status should be "Running"
 cmd /c "mysql --defaults-extra-file=db\local.cnf food_delivery -e ""SELECT COUNT(*) AS orders FROM orders; SELECT COUNT(*) AS rules FROM item_association; SELECT email, role FROM users;"""
 ```
-Expect about 100,000 orders, 6,025 rules and 4 demo users. If anything is missing: `python rebuild_all.py`.
+Expect about 100,000 orders, 5,854 rules and 4 demo users. If anything is missing: `python rebuild_all.py`.
 
 ### 2. Start everything (three PowerShell terminals)
 ```
@@ -78,8 +79,8 @@ Use two browser windows: a normal one and a private one, so you can be logged in
 
 | Time | Who | Do | Say (what it proves) |
 |---|---|---|---|
-| 0:00 | guest | Restaurants page: filter Area + Cuisine, search "Spence" | Parameterized filters, `fn_is_open` computed live |
-| 0:30 | customer | Open **Spence's Burger Co.** Add Cheeseburger. The **"People also ordered"** box suggests Fries (≈65%) | Apriori rules from 94k baskets (`item_association`) |
+| 0:00 | guest | Restaurants page: filter Area (**Blue Area**, F-7, … Saddar) + Cuisine, search "Mccarty" | Parameterized filters, fixed list of 8 real areas, `fn_is_open` computed live |
+| 0:30 | customer | Open **Mccarty's Tandoor** (Blue Area). Add Mutton Karahi. The **"People also ordered"** box suggests Garlic Naan (≈64%) | Apriori rules from 94k baskets (`item_association`) |
 | 1:00 | customer | Note "Delivery ~N min (**ML model**)". Stop terminal 1 and refresh: it now says "estimate". Restart terminal 1 | FastAPI model with a safe fallback (MAE 4.4 vs 8.0 min) |
 | 1:30 | customer | Checkout: promo `SAVE5` → "Promo code has expired". `WELCOME10` → −10%. Pay with cash, Place order | `check_promo` / `place_order` SIGNAL messages reach the UI unchanged |
 | 2:00 | owner (private window) | Orders page: the new order appears (5 s polling). Click **Accept** → "Rider … assigned" | `assign_rider` (row locks + SKIP LOCKED) |

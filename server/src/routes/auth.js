@@ -4,6 +4,7 @@ const bcrypt = require('bcrypt');
 const { query, withConnection } = require('../db');
 const { HttpError, requireFields } = require('../errors');
 const { signToken, authenticate } = require('../middleware/auth');
+const { AREA_NAMES, CENTRE, isArea, inBounds } = require('../areas');
 
 const router = express.Router();
 const BCRYPT_ROUNDS = 10;
@@ -14,6 +15,7 @@ router.post('/auth/register', async (req, res) => {
   const b = req.body;
   requireFields(b, ['full_name', 'email', 'phone', 'password', 'address']);
   requireFields(b.address, ['line1', 'area']);
+  if (!isArea(b.address.area)) throw new HttpError(400, `area must be one of: ${AREA_NAMES.join(', ')}`);
   if (String(b.password).length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
   const email = String(b.email).trim().toLowerCase();
 
@@ -30,15 +32,13 @@ router.post('/auth/register', async (req, res) => {
         'INSERT INTO customers (full_name, email, phone) VALUES (?, ?, ?)',
         [b.full_name, email, b.phone]
       );
-      // No map in this project: if lat/lng are not given, use the centre of the
-      // area (average of the existing addresses there).
+      // No map in this project: if lat/lng are not given, use the area's real
+      // centre from data/areas.json. Given coordinates must be inside the service box.
       let { lat, lng } = b.address;
       if (lat == null || lng == null) {
-        const [[centre]] = await conn.query(
-          'SELECT AVG(lat) AS lat, AVG(lng) AS lng FROM addresses WHERE area = ?', [b.address.area]
-        );
-        if (centre.lat == null) throw new HttpError(400, 'Unknown area; please give lat and lng');
-        lat = centre.lat; lng = centre.lng;
+        ({ lat, lng } = CENTRE[b.address.area]);
+      } else if (!inBounds(Number(lat), Number(lng))) {
+        throw new HttpError(400, 'Address is outside the delivery area (Islamabad / Rawalpindi)');
       }
       await conn.query(
         `INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)

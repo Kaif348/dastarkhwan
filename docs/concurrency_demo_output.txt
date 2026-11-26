@@ -1,8 +1,8 @@
 === Scenario 1: two DIFFERENT orders at the same time (SKIP LOCKED) ===
   orders o1=100006 o2=100007 | riders Near=352 Far=353
   A: assign_rider(o1) holding locks 15 s ... B starts 1 s later: assign_rider(o2)
-  Session A (connection 2945): rider 352 (Near)                                        took 15.01 s
-  Session B (connection 2946): rider 353 (Far)                                         took  0.01 s
+  Session A (connection 2979): rider 352 (Near)                                        took 15.02 s
+  Session B (connection 2980): rider 353 (Far)                                         took  0.01 s
   checks:
     [ok] A got the Near rider
     [ok] B got the Far rider (skipped A's locked row)
@@ -15,8 +15,8 @@
 === Scenario 2: the SAME order from both sessions (order row lock) ===
   order o1=100009 | riders Near=354 Far=355
   A: assign_rider(o1) holding locks 15 s ... B starts 1 s later: assign_rider(o1)
-  Session A (connection 2947): rider 354 (Near)                                        took 15.03 s
-  Session B (connection 2948): ERROR 1644: Order 100009 already has rider 354          took 14.03 s
+  Session A (connection 2981): rider 354 (Near)                                        took 15.03 s
+  Session B (connection 2982): ERROR 1644: Order 100009 already has rider 354          took 14.03 s
   checks:
     [ok] A got the Near rider
     [ok] B failed with ERROR 1644

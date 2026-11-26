@@ -12,7 +12,11 @@ A complete food-delivery system built around a **MySQL 8 database**:
 > `data/generate_data.py` with a fixed seed (42) and the Faker library: 8,000
 > customers, 200 restaurants, 350 riders, 100,000 orders over 180 days. No real
 > people, restaurants or transactions are included. Names, emails (`@example.com`),
-> phone numbers (`+1-555-…`) and coordinates are invented. Realistic *patterns*
+> phone numbers (`+1-555-…`) and street lines are invented. The **8 delivery areas are real
+> localities** (F-7, F-10, G-9, G-11, I-8, E-11, Blue Area in Islamabad, and Saddar in
+> Rawalpindi) with approximate real centres (`data/areas.json`). Every restaurant, address
+> and rider is a random point near its area's centre, kept inside lat 33.55–33.75,
+> lng 72.95–73.15 (checked by `data/check_areas.py`). Realistic *patterns*
 > (lunch and dinner peaks, busier weekends, popular restaurants, delivery time growing
 > with distance, late orders getting worse ratings) are built in on purpose and verified
 > by `data/realism_checks.sql`.
@@ -65,7 +69,7 @@ The ML service is optional. If it's down, the API's delivery estimate falls back
 | Email | Role | Linked to |
 |-------|------|-----------|
 | `customer@demo.test` | customer | the customer with the most delivered orders |
-| `owner@demo.test` | owner | the most popular 24-hour restaurant (Spence's Burger Co.) |
+| `owner@demo.test` | owner | the most popular 24-hour restaurant (Mccarty's Tandoor, Blue Area) |
 | `rider@demo.test` | rider | a rider placed at that restaurant, so they get its jobs first |
 | `admin@demo.test` | admin | — |
 
@@ -78,9 +82,10 @@ The login page has one-click buttons that fill these in.
 | `python rebuild_all.py --test` | everything below, in order | all OK |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order: success, closed restaurant, foreign item, unavailable item, expired promo, usage limit, below minimum, atomicity | 16/16 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_triggers.sql` | state machine, history, delivered_at/actual_minutes, rider release, payments, review guard, rating cache, old status word rejected | 47/47 |
+| `python data/check_areas.py` | every restaurant/address/rider inside the Islamabad–Rawalpindi box and within 3.5 km of its area centre | PASS |
 | `python db/tests/test_roles.py` | allowed + denied queries for each of the 4 roles | 16/16 |
 | `python db/tests/concurrency_demo.py` | **two-session `assign_rider` concurrency demo** (SKIP LOCKED + order row lock) | 2/2 PASS |
-| `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400 | 82/82 |
+| `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400 | 87/87 |
 | `cd server && npm run test:e2e` | customer orders → owner accepts (rider assigned) → preparing → ready → picked up → delivered → review | 26/26 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | the 8 realism rules + money integrity | see `docs/realism_checks_output.txt` |
 | `python client/tests/render_check.py` | headless-Chrome render of 13 pages/roles (needs API + `npm run preview`) | 13/13 |
@@ -94,7 +99,7 @@ The concurrency test can also be done by hand in two terminals:
 - [docs/performance.md](docs/performance.md): EXPLAIN ANALYZE and timings before and after indexes
 - [docs/normalization.md](docs/normalization.md): 1NF → 3NF, and why `unit_price` is an intentional snapshot
 - [docs/er_diagram.md](docs/er_diagram.md): Mermaid ER diagram
-- [docs/ml_results.md](docs/ml_results.md): ETA model results (GradientBoosting MAE 4.40 min vs formula 8.01)
+- [docs/ml_results.md](docs/ml_results.md): ETA model results (GradientBoosting MAE 4.46 min vs formula 7.16)
 - [docs/DECISIONS.md](docs/DECISIONS.md): every judgement call; [docs/PROGRESS.md](docs/PROGRESS.md): status and known issues
 
 ## Role assignment on a fresh install

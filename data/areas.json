@@ -1,0 +1,14 @@
+{
+  "_comment": "Single source of truth for delivery areas: read by data/generate_data.py, server/src/areas.js and data/check_areas.py. Centres are approximate real coordinates (sector markaz / main market). Service bounding box: every generated point is kept inside it.",
+  "bounds": { "lat_min": 33.55, "lat_max": 33.75, "lng_min": 72.95, "lng_max": 73.15 },
+  "areas": [
+    { "name": "Blue Area",           "city": "Islamabad",  "lat": 33.7110, "lng": 73.0675 },
+    { "name": "E-11",                "city": "Islamabad",  "lat": 33.6985, "lng": 72.9765 },
+    { "name": "F-7",                 "city": "Islamabad",  "lat": 33.7215, "lng": 73.0560 },
+    { "name": "F-10",                "city": "Islamabad",  "lat": 33.6955, "lng": 73.0135 },
+    { "name": "G-9",                 "city": "Islamabad",  "lat": 33.6880, "lng": 73.0310 },
+    { "name": "G-11",                "city": "Islamabad",  "lat": 33.6685, "lng": 72.9975 },
+    { "name": "I-8",                 "city": "Islamabad",  "lat": 33.6685, "lng": 73.0760 },
+    { "name": "Saddar (Rawalpindi)", "city": "Rawalpindi", "lat": 33.5960, "lng": 73.0510 }
+  ]
+}

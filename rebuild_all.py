@@ -66,6 +66,7 @@ BUILD = [
     ("eta model", cmd([sys.executable, "ml/train_eta.py"])),
 ]
 TESTS = [
+    ("geography check", cmd([sys.executable, "data/check_areas.py"])),
     ("test place_order", sql_test("db/tests/test_place_order.sql")),
     ("test triggers", sql_test("db/tests/test_triggers.sql")),
     ("test roles", cmd([sys.executable, "db/tests/test_roles.py"])),

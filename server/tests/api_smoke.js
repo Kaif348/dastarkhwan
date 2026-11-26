@@ -26,28 +26,36 @@ async function main() {
 
   const email = `smoke${Date.now()}@tests.invalid`;
   const reg = await call('register new customer', 'POST', '/api/auth/register', {
-    body: { full_name: 'Smoke Tester', email, phone: '+1-555-000-0099', password: 'secret1', address: { line1: '9 Smoke Rd', area: 'Old Town' } },
+    body: { full_name: 'Smoke Tester', email, phone: '+1-555-000-0099', password: 'secret1', address: { line1: '9 Smoke Rd', area: 'F-7' } },
     expect: 201, note: (d) => `user ${d.user.user_id}, customer ${d.user.customer_id}`,
   });
   created.customers.push(reg.data?.user?.customer_id);
   const other = reg.data?.token;
   await call('register same email -> 409', 'POST', '/api/auth/register', {
-    body: { full_name: 'X', email, phone: '1', password: 'secret1', address: { line1: 'x', area: 'Old Town' } }, expect: 409 });
+    body: { full_name: 'X', email, phone: '1', password: 'secret1', address: { line1: 'x', area: 'F-7' } }, expect: 409 });
+  await call('register unknown area -> 400', 'POST', '/api/auth/register', {
+    body: { full_name: 'X', email: `x${email}`, phone: '1', password: 'secret1', address: { line1: 'x', area: 'Old Town' } }, expect: 400 });
+  await call('register outside Islamabad/Rawalpindi -> 400', 'POST', '/api/auth/register', {
+    body: { full_name: 'X', email: `y${email}`, phone: '1', password: 'secret1', address: { line1: 'x', area: 'F-7', lat: 31.5, lng: 74.3 } }, expect: 400 });
   await call('register missing fields -> 400', 'POST', '/api/auth/register', { body: { email: 'a@b.c' }, expect: 400 });
 
   console.log('\n=== browsing (public) ===');
   const me = (await call('owner me', 'GET', '/api/me', { token: owner })).data;
   const rid = me.restaurant_id;
-  const filters = await call('restaurant filters', 'GET', '/api/restaurants/filters', { note: (d) => `${d.areas.length} areas, ${d.cuisines.length} cuisines` });
+  const filters = await call('restaurant filters', 'GET', '/api/restaurants/filters', { note: (d) => `${d.areas.length} areas (${d.areas.join(', ')}), ${d.cuisines.length} cuisines` });
+  check('exactly the 8 real areas', filters.data.areas.length === 8 && filters.data.areas.includes('F-7') && filters.data.areas.includes('Saddar (Rawalpindi)'));
+  await call('filter by unknown area -> 400', 'GET', '/api/restaurants?area=Old%20Town', { expect: 400 });
   await call('list restaurants', 'GET', '/api/restaurants', { note: (d) => `${d.length} restaurants, first: ${d[0].name}` });
   const area = filters.data.areas[0];
   const fl = await call('filter by area + cuisine', 'GET', `/api/restaurants?area=${encodeURIComponent(area)}&cuisine=Pizza`,
     { note: (d) => `${d.length} rows` });
   check('filter really applied', fl.data.every((r) => r.area === area && r.cuisine === 'Pizza'), `${area} / Pizza`);
-  const sr = await call('search by name', 'GET', '/api/restaurants?search=Spence', { note: (d) => d.map((r) => r.name).join('; ') });
-  check('search results contain the term', sr.data.length > 0 && sr.data.every((r) => /spence/i.test(r.name)));
   const rest = await call('restaurant detail + menu', 'GET', `/api/restaurants/${rid}`,
     { note: (d) => `${d.name}: ${d.menu.length} items, open=${d.is_open}` });
+  // search for the first word of the demo restaurant's name (e.g. "Khan" from "Khan's Grill")
+  const term = rest.data.name.split(/['\s]/)[0];
+  const sr = await call(`search by name ("${term}")`, 'GET', `/api/restaurants?search=${encodeURIComponent(term)}`, { note: (d) => d.map((r) => r.name).join('; ') });
+  check('search results contain the term', sr.data.length > 0 && sr.data.every((r) => r.name.toLowerCase().includes(term.toLowerCase())));
   await call('unknown restaurant -> 404', 'GET', '/api/restaurants/999999', { expect: 404 });
   await call('bad id -> 400', 'GET', '/api/restaurants/abc', { expect: 400 });
   const menu = rest.data.menu.filter((m) => m.is_available);
@@ -109,8 +117,9 @@ async function main() {
     token: rider, body: { status: 'picked_up' }, expect: 400 });
   await call('rider bad status -> 400', 'PATCH', `/api/rider/orders/${oid}/status`, { token: rider, body: { status: 'cancelled' }, expect: 400 });
   const before = jobs.data.rider;
-  await call('rider location update', 'PATCH', '/api/rider/location', { token: rider, body: { lat: 31.5, lng: 74.3 } });
+  await call('rider location update', 'PATCH', '/api/rider/location', { token: rider, body: { lat: 33.70, lng: 73.05 } });
   await call('rider location restore', 'PATCH', '/api/rider/location', { token: rider, body: { lat: before.lat, lng: before.lng } });
+  await call('rider location outside Islamabad/Rawalpindi -> 400', 'PATCH', '/api/rider/location', { token: rider, body: { lat: 31.5, lng: 74.3 }, expect: 400 });
   await call('rider location out of range -> 400', 'PATCH', '/api/rider/location', { token: rider, body: { lat: 200, lng: 0 }, expect: 400 });
   await call('owner cancels order', 'PATCH', `/api/owner/orders/${oid}/status`, { token: owner, body: { status: 'cancelled' },
     note: (d) => `${d.order.status}, payment ${d.order.payment_status}` });
