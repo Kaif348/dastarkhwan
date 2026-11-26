@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""
+Seeded synthetic data generator for the food_delivery database.
+
+Usage:
+    python -m pip install -r data/requirements.txt
+    python data/generate_data.py            # 100k orders (default)
+    python data/generate_data.py --orders 5000
+
+Credentials come from db/local.cnf (git-ignored), the same file the mysql CLI uses.
+Same seed -> byte-for-byte the same data on every run.
+
+Realism rules built in (each one is checked by data/realism_checks.sql):
+  R1 hour of day     : lunch (12-14h) and dinner (19-21h) peaks, quiet nights
+  R2 day of week     : weekends ~40% busier than weekdays, slow upward trend
+  R3 popularity      : Zipf-like restaurant popularity -> top 10 get a big share
+  R4 cancellations   : ~5-6%, a bit higher at peak hours
+  R5 promotions      : ~20% of orders use a valid, applicable promo code
+  R6 co-purchase     : each main has a "usual" side and drink (burger + fries)
+  R7 distance        : delivery time grows with distance (+ peak-hour kitchen load)
+  R8 ratings         : late deliveries get lower ratings
+"""
+import argparse
+import configparser
+import math
+import random
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pymysql
+from faker import Faker
+
+SEED = 42
+ROOT = Path(__file__).resolve().parent.parent
+CNF_PATH = ROOT / "db" / "local.cnf"
+DB_NAME = "food_delivery"
+
+N_CUSTOMERS = 8_000
+N_RESTAURANTS = 200
+N_RIDERS = 350
+START = datetime(2026, 5, 29)          # 180 days ending 2026-11-24 23:59
+DAYS = 180
+CITY_LAT, CITY_LNG = 31.520, 74.350    # arbitrary city centre
+BATCH = 5_000
+
+AREAS = ["Old Town", "Riverside", "University Quarter", "Market Square", "Green Park",
+         "Hillcrest", "Lakeside", "Station Road", "Westfield", "Northgate", "Eastwood",
+         "Harbour View"]
+
+# Hour-of-day demand curve (R1).
+HOUR_WEIGHTS = [0.6, 0.3, 0.15, 0.1, 0.1, 0.15, 0.4, 0.9, 1.5, 1.4, 1.3, 2.5,
+                5.5, 6.0, 4.0, 2.2, 2.0, 2.8, 4.5, 7.0, 7.5, 5.5, 3.2, 1.6]
+PEAK_HOURS = {12, 13, 19, 20, 21}
+
+# Menu templates. Each main names its usual side and drink (R6).
+# (name, price, usual_side, usual_drink)
+CUISINES = {
+    "Burgers": {
+        "weight": 0.22, "suffixes": ["Burger Co.", "Smash House", "Grill & Buns"],
+        "main": [("Classic Beef Burger", 7.50, "Fries", "Cola"),
+                 ("Cheeseburger", 8.00, "Fries", "Cola"),
+                 ("Crispy Chicken Burger", 7.25, "Fries", "Lemonade"),
+                 ("Double Smash Burger", 10.50, "Onion Rings", "Chocolate Milkshake"),
+                 ("Veggie Burger", 6.75, "Sweet Potato Fries", "Lemonade")],
+        "side": [("Fries", 2.50), ("Onion Rings", 3.25), ("Sweet Potato Fries", 3.50), ("Coleslaw", 2.00)],
+        "drink": [("Cola", 1.80), ("Lemonade", 2.20), ("Chocolate Milkshake", 4.20)],
+        "dessert": [("Brownie", 3.50)],
+    },
+    "Pizza": {
+        "weight": 0.20, "suffixes": ["Pizzeria", "Pizza Kitchen", "Slice House"],
+        "main": [("Margherita Pizza", 9.00, "Garlic Bread", "Cola"),
+                 ("Pepperoni Pizza", 11.00, "Garlic Bread", "Cola"),
+                 ("BBQ Chicken Pizza", 12.00, "Chicken Wings", "Cola"),
+                 ("Veggie Supreme Pizza", 10.50, "Garlic Bread", "Iced Tea"),
+                 ("Four Cheese Pizza", 11.50, "Caesar Salad", "Iced Tea")],
+        "side": [("Garlic Bread", 3.00), ("Chicken Wings", 5.50), ("Caesar Salad", 4.50), ("Cheesy Sticks", 3.75)],
+        "drink": [("Cola", 1.80), ("Iced Tea", 2.20)],
+        "dessert": [("Chocolate Lava Cake", 4.50)],
+    },
+    "South Asian": {
+        "weight": 0.22, "suffixes": ["Tandoor", "Biryani House", "Dhaba"],
+        "main": [("Chicken Biryani", 7.00, "Raita", "Mint Lemonade"),
+                 ("Mutton Karahi", 12.50, "Garlic Naan", "Lassi"),
+                 ("Chicken Tikka", 8.50, "Garlic Naan", "Mint Lemonade"),
+                 ("Daal Makhani", 6.00, "Plain Naan", "Lassi"),
+                 ("Seekh Kebab Platter", 9.50, "Plain Naan", "Mint Lemonade")],
+        "side": [("Raita", 1.20), ("Garlic Naan", 1.50), ("Plain Naan", 1.00), ("Fresh Salad", 1.50)],
+        "drink": [("Lassi", 2.50), ("Mint Lemonade", 2.20)],
+        "dessert": [("Gulab Jamun", 3.00), ("Kheer", 3.25)],
+    },
+    "Chinese": {
+        "weight": 0.12, "suffixes": ["Wok", "Dragon Kitchen", "Noodle Bar"],
+        "main": [("Chicken Chow Mein", 8.00, "Spring Rolls", "Iced Tea"),
+                 ("Kung Pao Chicken", 9.50, "Egg Fried Rice", "Iced Tea"),
+                 ("Beef Chilli Dry", 10.00, "Egg Fried Rice", "Cola"),
+                 ("Sweet and Sour Chicken", 9.00, "Egg Fried Rice", "Cola"),
+                 ("Vegetable Manchurian", 7.50, "Spring Rolls", "Iced Tea")],
+        "side": [("Spring Rolls", 3.50), ("Egg Fried Rice", 3.00), ("Hot and Sour Soup", 3.75), ("Dumplings", 4.50)],
+        "drink": [("Cola", 1.80), ("Iced Tea", 2.20)],
+        "dessert": [("Mango Pudding", 3.25)],
+    },
+    "Cafe": {
+        "weight": 0.12, "suffixes": ["Cafe", "Coffee House", "Bakery"],
+        "main": [("Club Sandwich", 7.50, "Potato Wedges", "Iced Latte"),
+                 ("Chicken Pesto Panini", 8.25, "Side Salad", "Cappuccino"),
+                 ("Avocado Toast", 7.00, "Fruit Cup", "Cappuccino"),
+                 ("Breakfast Wrap", 6.50, "Hash Browns", "Americano"),
+                 ("Pasta Alfredo", 9.50, "Garlic Bread", "Iced Latte")],
+        "side": [("Potato Wedges", 3.00), ("Side Salad", 2.75), ("Fruit Cup", 3.00),
+                 ("Hash Browns", 2.50), ("Garlic Bread", 3.00)],
+        "drink": [("Cappuccino", 3.50), ("Iced Latte", 4.00), ("Americano", 2.80)],
+        "dessert": [("Blueberry Muffin", 3.00), ("Cheesecake Slice", 4.50)],
+    },
+    "Grill": {
+        "weight": 0.12, "suffixes": ["Grill", "Steakhouse", "Shawarma Spot"],
+        "main": [("Grilled Chicken Platter", 11.00, "Garlic Mayo Fries", "Cola"),
+                 ("Beef Steak", 16.00, "Mashed Potatoes", "Cola"),
+                 ("Lamb Chops", 15.50, "Grilled Vegetables", "Mint Lemonade"),
+                 ("Chicken Shawarma", 6.50, "Garlic Mayo Fries", "Cola"),
+                 ("Mixed Grill", 18.00, "Grilled Vegetables", "Mint Lemonade")],
+        "side": [("Garlic Mayo Fries", 3.00), ("Mashed Potatoes", 3.25),
+                 ("Grilled Vegetables", 3.75), ("Hummus", 3.00)],
+        "drink": [("Cola", 1.80), ("Mint Lemonade", 2.20)],
+        "dessert": [("Baklava", 4.00)],
+    },
+}
+
+CANCEL_REASONS = ["Customer changed mind", "Restaurant too busy", "Item out of stock",
+                  "Rider unavailable", "Payment failed", "Wrong address entered"]
+COMMENTS = {
+    1: ["Food arrived cold and very late.", "Never again.", "Order took forever."],
+    2: ["Late delivery, food was lukewarm.", "Not worth the wait.", "Missing sauce."],
+    3: ["Okay, nothing special.", "Food fine but delivery slow.", "Average."],
+    4: ["Good food, arrived on time.", "Tasty, would order again.", "Pretty good."],
+    5: ["Excellent! Super fast delivery.", "Best in town.", "Hot and fresh, loved it."],
+}
+
+
+# --------------------------------------------------------------------------- helpers
+def read_cnf(path: Path) -> dict:
+    """Parse the [client] section of a MySQL option file."""
+    if not path.exists():
+        sys.exit(f"Missing {path}. Copy credentials into it first (see README).")
+    cp = configparser.RawConfigParser(allow_no_value=True)   # Raw: no % interpolation
+    cp.read(path, encoding="utf-8-sig")
+    c = cp["client"]
+    strip = lambda v: v.strip().strip('"').strip("'") if v else v
+    return {"host": strip(c.get("host", "127.0.0.1")), "port": int(c.get("port", 3306)),
+            "user": strip(c.get("user")), "password": strip(c.get("password", ""))}
+
+
+def haversine_km(lat1, lng1, lat2, lng2) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def is_open(opens_min: int, closes_min: int, t_min: int) -> bool:
+    """Same rule as the SQL: equal = 24h, opens > closes = crosses midnight."""
+    if opens_min == closes_min:
+        return True
+    if opens_min < closes_min:
+        return opens_min <= t_min < closes_min
+    return t_min >= opens_min or t_min < closes_min
+
+
+def money(cents: int) -> str:
+    return f"{cents / 100:.2f}"
+
+
+def hm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}:00"
+
+
+def delivery_fee_cents(km: float) -> int:          # must match place_order
+    return round(149 + 35 * km)
+
+
+def estimated_minutes(km: float) -> int:           # must match place_order
+    return round(18 + 2.6 * km)
+
+
+# --------------------------------------------------------------------------- generate
+def generate(n_orders: int):
+    rng = random.Random(SEED)
+    fake = Faker("en_US")
+    Faker.seed(SEED)
+
+    area_centre = {a: (CITY_LAT + rng.uniform(-0.06, 0.06), CITY_LNG + rng.uniform(-0.07, 0.07))
+                   for a in AREAS}
+
+    def point_in(area):
+        la, ln = area_centre[area]
+        return round(la + rng.gauss(0, 0.007), 6), round(ln + rng.gauss(0, 0.008), 6)
+
+    before_start = lambda: START - timedelta(days=rng.randint(30, 400), minutes=rng.randint(0, 1439))
+
+    # ---- customers + addresses
+    customers, addresses, cust_addrs = [], [], {}
+    cust_weight = []
+    aid = 0
+    for cid in range(1, N_CUSTOMERS + 1):
+        first, last = fake.first_name(), fake.last_name()
+        customers.append((cid, f"{first} {last}", f"{first.lower()}.{last.lower()}{cid}@example.com",
+                          fake.numerify("+1-555-###-####"), before_start()))
+        cust_weight.append(rng.lognormvariate(0, 1.0))         # a few heavy users
+        home = rng.choice(AREAS)
+        n_addr = rng.choices([1, 2, 3], [0.6, 0.3, 0.1])[0]
+        cust_addrs[cid] = []
+        for k in range(n_addr):
+            aid += 1
+            area = home if k == 0 else rng.choice(AREAS)
+            lat, lng = point_in(area)
+            addresses.append((aid, cid, ["Home", "Work", "Other"][k], fake.street_address(),
+                              area, lat, lng, k == 0))
+            cust_addrs[cid].append((aid, lat, lng))
+    cust_cw = cum(cust_weight)
+
+    # ---- restaurants + menus
+    restaurants, menu_items = [], []
+    rest_info = {}           # rid -> dict(lat, lng, opens, closes, min_cents, menu)
+    cuisine_names = list(CUISINES)
+    cuisine_w = [CUISINES[c]["weight"] for c in cuisine_names]
+    ranks = list(range(1, N_RESTAURANTS + 1))
+    rng.shuffle(ranks)
+    iid = 0
+    for rid in range(1, N_RESTAURANTS + 1):
+        cuisine = rng.choices(cuisine_names, cuisine_w)[0]
+        tpl = CUISINES[cuisine]
+        area = rng.choice(AREAS)
+        lat, lng = point_in(area)
+        if cuisine == "Cafe":
+            opens, closes = 7 * 60, 20 * 60
+        else:
+            roll = rng.random()
+            if rid <= 8 or roll < 0.05:
+                opens, closes = 0, 0                           # 24 hours
+            elif roll < 0.15:
+                opens, closes = 18 * 60, 2 * 60                # crosses midnight
+            elif roll < 0.30:
+                opens, closes = 10 * 60, 22 * 60
+            else:
+                opens, closes = 11 * 60, 23 * 60
+        min_cents = rng.choice([0, 500, 800, 1000, 1200])
+        restaurants.append((rid, f"{fake.last_name()}'s {rng.choice(tpl['suffixes'])}", cuisine, area,
+                            lat, lng, hm(opens), hm(closes), money(min_cents),
+                            True, before_start()))
+        menu = {"by_name": {}, "main": [], "side": [], "drink": [], "dessert": [], "mains_tpl": {}}
+        for cat in ("main", "side", "drink", "dessert"):
+            for entry in tpl[cat]:
+                name, price = entry[0], entry[1]
+                iid += 1
+                cents = int(round(price * 100 * rng.uniform(0.9, 1.15) / 5) * 5)
+                menu_items.append([iid, rid, name, cat, money(cents), True])
+                menu["by_name"][name] = (iid, cents)
+                menu[cat].append((iid, cents))
+                if cat == "main":
+                    menu["mains_tpl"][iid] = (entry[2], entry[3])
+        rest_info[rid] = {"lat": lat, "lng": lng, "opens": opens, "closes": closes,
+                          "min": min_cents, "menu": menu,
+                          "pop": 1.0 / ranks[rid - 1] ** 0.85,          # R3 Zipf popularity
+                          "quality": rng.gauss(0, 0.3)}                 # affects ratings
+    # A few restaurants have closed down (history stays).
+    for rid in range(N_RESTAURANTS - 2, N_RESTAURANTS + 1):
+        r = list(restaurants[rid - 1]); r[9] = False; restaurants[rid - 1] = tuple(r)
+
+    open_by_hour = []
+    for h in range(24):
+        rids = [rid for rid, ri in rest_info.items() if is_open(ri["opens"], ri["closes"], h * 60 + 30)]
+        open_by_hour.append((rids, cum([rest_info[r]["pop"] for r in rids])))
+
+    # ---- riders
+    riders, rider_w = [], []
+    for rid in range(1, N_RIDERS + 1):
+        lat, lng = point_in(rng.choice(AREAS))
+        riders.append([rid, fake.name(), fake.numerify("+1-555-###-####"),
+                       rng.choices(["bike", "scooter", "car"], [0.25, 0.6, 0.15])[0],
+                       "available" if rng.random() < 0.85 else "offline", lat, lng, before_start()])
+        rider_w.append(rng.lognormvariate(0, 0.5))
+    rider_cw = cum(rider_w)
+    rider_ids = list(range(1, N_RIDERS + 1))
+
+    # ---- promotions
+    end = START + timedelta(days=DAYS)
+    promos = [  # code, restaurant, type, value, max, min, from, to, limit, active
+        ["WELCOME10", None, "percent", 10, 400, 1000, START - timedelta(days=60), datetime(2027, 3, 31), None, True],
+        ["SAVE5", None, "flat", 5, None, 2500, datetime(2026, 7, 1), datetime(2026, 9, 30), None, True],
+        ["SUMMER15", None, "percent", 15, 600, 1500, datetime(2026, 6, 1), datetime(2026, 8, 31), 3000, True],
+        ["AUTUMN20", None, "percent", 20, 500, 1800, datetime(2026, 10, 1), datetime(2026, 12, 31), 2500, True],
+        ["FLASH3", None, "flat", 3, None, 1200, datetime(2026, 9, 10), datetime(2026, 9, 17), 400, True],
+        ["PAUSED25", None, "percent", 25, 800, 2000, datetime(2026, 6, 1), datetime(2027, 1, 1), None, False],
+    ]
+    for rid in rng.sample(range(1, N_RESTAURANTS + 1), 20):
+        frm = START + timedelta(days=rng.randint(0, DAYS - 30))
+        promos.append([f"R{rid}DEAL", rid, "percent", 20, 500, 1500, frm,
+                       frm + timedelta(days=rng.randint(20, 60)), rng.randint(60, 250), True])
+    used = [0] * len(promos)
+
+    # ---- order timestamps (R1 hours, R2 weekend + growth), sorted -> ids follow time
+    day_w = []
+    for d in range(DAYS):
+        dow = (START + timedelta(days=d)).weekday()
+        f = 1.4 if dow >= 5 else (1.15 if dow == 4 else 1.0)
+        day_w.append(f * (1 + 0.25 * d / DAYS) * rng.gauss(1, 0.05))
+    days = rng.choices(range(DAYS), day_w, k=n_orders)
+    hours = rng.choices(range(24), HOUR_WEIGHTS, k=n_orders)
+    stamps = sorted(START + timedelta(days=d, hours=h, minutes=rng.randint(0, 59), seconds=rng.randint(0, 59))
+                    for d, h in zip(days, hours))
+
+    orders, items, history, payments, reviews = [], [], [], [], []
+    for oid, t0 in enumerate(stamps, start=1):
+        h = t0.hour
+        peak = h in PEAK_HOURS
+        weekend = t0.weekday() >= 5
+
+        # customer + address (default address 75% of the time)
+        cid = rng.choices(range(1, N_CUSTOMERS + 1), cum_weights=cust_cw)[0]
+        alist = cust_addrs[cid]
+        aid, alat, alng = alist[0] if (len(alist) == 1 or rng.random() < 0.75) else rng.choice(alist[1:])
+
+        # restaurant: 6 candidates by popularity among those OPEN now, then prefer nearby
+        open_rids, open_cw = open_by_hour[h]
+        cands = rng.choices(open_rids, cum_weights=open_cw, k=6)
+        dists = [haversine_km(alat, alng, rest_info[r]["lat"], rest_info[r]["lng"]) for r in cands]
+        near = [(r, d) for r, d in zip(cands, dists) if d <= 10]
+        if near:
+            rid, km = rng.choices(near, [math.exp(-d / 3) for _, d in near])[0]
+        else:
+            rid, km = min(zip(cands, dists), key=lambda x: x[1])
+        ri = rest_info[rid]
+        menu = ri["menu"]
+
+        # basket (R6: usual side / drink alongside each main)
+        basket = {}
+        def add(item, qty):
+            basket[item[0]] = (basket.get(item[0], (0, item[1]))[0] + qty, item[1])
+        n_mains = rng.choices([1, 2, 3], [0.65, 0.25, 0.10])[0]
+        for _ in range(n_mains):
+            main = rng.choice(menu["main"])
+            q = rng.choices([1, 2, 3], [0.8, 0.17, 0.03])[0]
+            add(main, q)
+            usual_side, usual_drink = menu["mains_tpl"][main[0]]
+            if rng.random() < 0.55:
+                add(menu["by_name"][usual_side], q)
+            elif rng.random() < 0.15:
+                add(rng.choice(menu["side"]), 1)
+            if rng.random() < 0.35:
+                add(menu["by_name"][usual_drink] if rng.random() < 0.7 else rng.choice(menu["drink"]), q)
+        if rng.random() < 0.12:
+            add(rng.choice(menu["dessert"]), 1)
+        subtotal = sum(q * p for q, p in basket.values())
+        while subtotal < ri["min"]:                        # respect restaurant minimum
+            first = next(iter(basket))
+            q, p = basket[first]; basket[first] = (q + 1, p); subtotal += p
+
+        # promo (R5)
+        promo_idx, discount = None, 0
+        if rng.random() < 0.22:
+            ok = [i for i, p in enumerate(promos)
+                  if p[9] and p[6] <= t0 < p[7] and (p[1] is None or p[1] == rid)
+                  and subtotal >= p[5] and (p[8] is None or used[i] < p[8])]
+            if ok:
+                specific = [i for i in ok if promos[i][1] is not None]
+                promo_idx = rng.choice(specific or ok)
+                p = promos[promo_idx]
+                discount = (min(round(subtotal * p[3] / 100), p[4]) if p[2] == "percent"
+                            else min(p[3] * 100, subtotal))
+                used[promo_idx] += 1
+        fee = delivery_fee_cents(km)
+        total = subtotal - discount + fee
+        est = estimated_minutes(km)
+
+        # lifecycle timings (R7)
+        confirm_s = rng.randint(40, 240)
+        prep_start_s = confirm_s + rng.randint(30, 180)
+        prep_min = max(6, rng.gauss(14, 4) + (6 if peak else 0) + (2 if weekend else 0))
+        pickup_s = max(prep_start_s + 120, int((prep_min + max(0, rng.gauss(3, 1.5))) * 60))
+        travel_min = max(2, km * 3.0 * rng.gauss(1, 0.15) + rng.gauss(2, 1))
+        if rng.random() < 0.05:
+            travel_min += rng.expovariate(1 / 15)          # traffic / lost rider tail
+        deliver_s = pickup_s + int(travel_min * 60)
+
+        method = rng.choices(["card", "cash", "wallet"], [0.5, 0.35, 0.15])[0]
+        p_cancel = 0.045 + (0.025 if peak else 0)
+        status_rows = [(oid, None, "placed", t0)]
+        rider = None
+        if rng.random() < p_cancel:                         # R4
+            stage = rng.choices(["placed", "confirmed", "preparing"], [0.6, 0.3, 0.1])[0]
+            if stage in ("confirmed", "preparing"):
+                status_rows.append((oid, "placed", "confirmed", t0 + timedelta(seconds=confirm_s)))
+            if stage == "preparing":
+                status_rows.append((oid, "confirmed", "preparing", t0 + timedelta(seconds=prep_start_s)))
+                if rng.random() < 0.5:
+                    rider = rng.choices(rider_ids, cum_weights=rider_cw)[0]
+            cancelled_at = status_rows[-1][3] + timedelta(seconds=rng.randint(30, 400))
+            status_rows.append((oid, stage, "cancelled", cancelled_at))
+            orders.append((oid, cid, rid, aid, rider, None if promo_idx is None else promo_idx + 1,
+                           "cancelled", money(subtotal), money(discount), money(fee), money(total),
+                           round(km, 2), est, None, t0, None, cancelled_at, rng.choice(CANCEL_REASONS)))
+            payments.append((oid, method, money(total), "void" if method == "cash" else "refunded",
+                             None if method == "cash" else t0))
+        else:
+            rider = rng.choices(rider_ids, cum_weights=rider_cw)[0]
+            delivered_at = t0 + timedelta(seconds=deliver_s)
+            actual = deliver_s // 60                         # = TIMESTAMPDIFF(MINUTE, ...)
+            status_rows += [(oid, "placed", "confirmed", t0 + timedelta(seconds=confirm_s)),
+                            (oid, "confirmed", "preparing", t0 + timedelta(seconds=prep_start_s)),
+                            (oid, "preparing", "picked_up", t0 + timedelta(seconds=pickup_s)),
+                            (oid, "picked_up", "delivered", delivered_at)]
+            orders.append((oid, cid, rid, aid, rider, None if promo_idx is None else promo_idx + 1,
+                           "delivered", money(subtotal), money(discount), money(fee), money(total),
+                           round(km, 2), est, actual, t0, delivered_at, None, None))
+            payments.append((oid, method, money(total), "paid", delivered_at if method == "cash" else t0))
+
+            # review (R8): lateness lowers the score; very late orders get reviewed more
+            delay = actual - est
+            if rng.random() < 0.35 + (0.15 if delay > 15 else 0):
+                score = 4.5 - 0.08 * max(0, delay) + (0.2 if delay < -5 else 0) + ri["quality"] + rng.gauss(0, 0.7)
+                rating = min(5, max(1, round(score)))
+                created = delivered_at + timedelta(minutes=min(4320, rng.expovariate(1 / 90)))
+                reviews.append((oid, rating, rng.choice(COMMENTS[rating]) if rng.random() < 0.5 else None, created))
+        history.extend(status_rows)
+        items.extend((oid, iid_, q, money(p)) for iid_, (q, p) in basket.items())
+
+    # ~3% of menu items are currently switched off (history still references them)
+    for mi in rng.sample(menu_items, len(menu_items) * 3 // 100):
+        mi[5] = False
+
+    promo_rows = [(i + 1, p[0], p[1], p[2], p[3], None if p[4] is None else money(p[4]), money(p[5]),
+                   p[6], p[7], p[8], used[i], p[9]) for i, p in enumerate(promos)]
+    return {
+        "customers": (customers, "customer_id, full_name, email, phone, created_at"),
+        "restaurants": (restaurants, "restaurant_id, name, cuisine, area, lat, lng, opens_at, closes_at, "
+                                     "min_order, is_active, created_at"),
+        "addresses": (addresses, "address_id, customer_id, label, line1, area, lat, lng, is_default"),
+        "riders": (riders, "rider_id, full_name, phone, vehicle, status, lat, lng, created_at"),
+        "menu_items": (menu_items, "item_id, restaurant_id, name, category, price, is_available"),
+        "promotions": (promo_rows, "promo_id, code, restaurant_id, discount_type, discount_value, max_discount, "
+                                   "min_order, valid_from, valid_to, usage_limit, times_used, is_active"),
+        "orders": (orders, "order_id, customer_id, restaurant_id, address_id, rider_id, promo_id, status, "
+                           "subtotal, discount, delivery_fee, total, distance_km, estimated_minutes, "
+                           "actual_minutes, placed_at, delivered_at, cancelled_at, cancel_reason"),
+        "order_items": (items, "order_id, item_id, quantity, unit_price"),
+        "order_status_history": (history, "order_id, old_status, new_status, changed_at"),
+        "payments": (payments, "order_id, method, amount, status, paid_at"),
+        "reviews": (reviews, "order_id, rating, comment, created_at"),
+    }
+
+
+def cum(weights):
+    out, s = [], 0.0
+    for w in weights:
+        s += w
+        out.append(s)
+    return out
+
+
+# --------------------------------------------------------------------------- load
+LOAD_ORDER = ["customers", "restaurants", "addresses", "riders", "menu_items", "promotions",
+              "orders", "order_items", "order_status_history", "payments", "reviews"]
+
+
+def load(tables: dict):
+    conn = pymysql.connect(**read_cnf(CNF_PATH), database=DB_NAME, charset="utf8mb4", autocommit=False)
+    try:
+        with conn.cursor() as cur:
+            # Tell the triggers (S3) this is a historical bulk load: skip transition
+            # checks and auto-history, because we insert the real history ourselves.
+            cur.execute("SET @loading_history = 1")
+
+            # Empty everything so the script is re-runnable. FK checks are off ONLY
+            # for TRUNCATE (MySQL refuses to truncate a referenced table otherwise).
+            cur.execute("SET FOREIGN_KEY_CHECKS = 0")
+            for t in reversed(LOAD_ORDER):
+                cur.execute(f"TRUNCATE TABLE {t}")
+            cur.execute("SET FOREIGN_KEY_CHECKS = 1")      # inserts below ARE FK-checked
+
+            for t in LOAD_ORDER:
+                rows, cols = tables[t]
+                ph = ", ".join(["%s"] * len(cols.split(",")))
+                sql = f"INSERT INTO {t} ({cols}) VALUES ({ph})"
+                t1 = time.perf_counter()
+                for i in range(0, len(rows), BATCH):
+                    cur.executemany(sql, rows[i:i + BATCH])
+                print(f"  loaded {t:<22} {len(rows):>8,} rows  {time.perf_counter() - t1:6.1f}s")
+
+            # Ratings cache (normally maintained by the reviews trigger).
+            cur.execute("""
+                UPDATE restaurants r
+                JOIN (SELECT o.restaurant_id, ROUND(AVG(v.rating), 2) AS a, COUNT(*) AS c
+                        FROM reviews v JOIN orders o ON o.order_id = v.order_id
+                       GROUP BY o.restaurant_id) x ON x.restaurant_id = r.restaurant_id
+                   SET r.rating_avg = x.a, r.rating_count = x.c""")
+            cur.execute("SET @loading_history = NULL")
+        conn.commit()
+
+        with conn.cursor() as cur:
+            print("\nRow counts:")
+            for t in LOAD_ORDER:
+                cur.execute(f"SELECT COUNT(*) FROM {t}")
+                print(f"  {t:<22} {cur.fetchone()[0]:>8,}")
+            cur.execute("ANALYZE TABLE " + ", ".join(LOAD_ORDER))   # fresh optimizer stats
+            cur.fetchall()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--orders", type=int, default=100_000)
+    args = ap.parse_args()
+    t0 = time.perf_counter()
+    print(f"Generating {args.orders:,} orders (seed={SEED}) ...")
+    tables = generate(args.orders)
+    print(f"  generated in {time.perf_counter() - t0:.1f}s\nLoading into {DB_NAME} ...")
+    load(tables)
+    print(f"\nDone in {time.perf_counter() - t0:.1f}s")
+
+
+if __name__ == "__main__":
+    main()

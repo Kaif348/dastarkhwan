@@ -1,0 +1,84 @@
+-- =============================================================================
+-- Realism checks for the generated data. One query per rule R1..R8
+-- (see the docstring in generate_data.py).
+-- Run: mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql
+-- =============================================================================
+
+SELECT '== R1: orders by hour of day (expect lunch 12-13 and dinner 19-21 peaks) ==' AS `check`;
+SELECT HOUR(placed_at)                                   AS hour,
+       COUNT(*)                                          AS orders,
+       ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)  AS pct,
+       REPEAT('#', ROUND(200 * COUNT(*) / SUM(COUNT(*)) OVER ())) AS bar
+FROM orders GROUP BY hour ORDER BY hour;
+
+SELECT '== R2: weekend vs weekday (average orders per day) ==' AS `check`;
+SELECT IF(DAYOFWEEK(placed_at) IN (1, 7), 'weekend', 'weekday') AS day_type,
+       COUNT(DISTINCT DATE(placed_at))                         AS days,
+       COUNT(*)                                                AS orders,
+       ROUND(COUNT(*) / COUNT(DISTINCT DATE(placed_at)))       AS avg_orders_per_day
+FROM orders GROUP BY day_type;
+
+SELECT '== R3: top-10 restaurants share of all orders (200 restaurants => 5% of them) ==' AS `check`;
+WITH per_rest AS (
+  SELECT restaurant_id, COUNT(*) AS n,
+         ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS rnk
+  FROM orders GROUP BY restaurant_id
+)
+SELECT SUM(IF(rnk <= 10, n, 0))                          AS top10_orders,
+       SUM(n)                                            AS all_orders,
+       ROUND(100 * SUM(IF(rnk <= 10, n, 0)) / SUM(n), 1) AS top10_pct
+FROM per_rest;
+
+SELECT '== R4: cancellation rate, overall and peak vs off-peak ==' AS `check`;
+SELECT IF(HOUR(placed_at) IN (12, 13, 19, 20, 21), 'peak', 'off-peak') AS period,
+       COUNT(*)                                                         AS orders,
+       SUM(status = 'cancelled')                                        AS cancelled,
+       ROUND(100 * AVG(status = 'cancelled'), 2)                        AS cancel_pct
+FROM orders GROUP BY period WITH ROLLUP;
+
+SELECT '== R5: share of orders that used a promo code ==' AS `check`;
+SELECT COUNT(*)                                 AS orders,
+       SUM(promo_id IS NOT NULL)                AS with_promo,
+       ROUND(100 * AVG(promo_id IS NOT NULL), 1) AS promo_pct,
+       ROUND(AVG(IF(promo_id IS NOT NULL, discount, NULL)), 2) AS avg_discount
+FROM orders;
+
+SELECT '== R6: top 10 co-purchased item pairs (same order) ==' AS `check`;
+SELECT a.name AS item_a, b.name AS item_b, COUNT(*) AS together
+FROM order_items x
+JOIN order_items y ON y.order_id = x.order_id AND y.item_id > x.item_id
+JOIN menu_items a  ON a.item_id = x.item_id
+JOIN menu_items b  ON b.item_id = y.item_id
+GROUP BY item_a, item_b
+ORDER BY together DESC
+LIMIT 10;
+
+SELECT '== R7: average actual delivery minutes by distance bucket (delivered only) ==' AS `check`;
+SELECT CASE WHEN distance_km < 2 THEN '0-2 km'
+            WHEN distance_km < 4 THEN '2-4 km'
+            WHEN distance_km < 6 THEN '4-6 km'
+            WHEN distance_km < 8 THEN '6-8 km'
+            ELSE '8+ km' END            AS distance_bucket,
+       COUNT(*)                         AS orders,
+       ROUND(AVG(actual_minutes), 1)    AS avg_actual_min,
+       ROUND(AVG(estimated_minutes), 1) AS avg_estimated_min
+FROM orders WHERE status = 'delivered'
+GROUP BY distance_bucket ORDER BY distance_bucket;
+
+SELECT '== R8: average rating, fast vs slow deliveries (lateness = actual - estimated) ==' AS `check`;
+SELECT CASE WHEN CAST(o.actual_minutes AS SIGNED) - CAST(o.estimated_minutes AS SIGNED) <= 0  THEN '1 on time / early'
+            WHEN CAST(o.actual_minutes AS SIGNED) - CAST(o.estimated_minutes AS SIGNED) <= 10 THEN '2 late 1-10 min'
+            WHEN CAST(o.actual_minutes AS SIGNED) - CAST(o.estimated_minutes AS SIGNED) <= 20 THEN '3 late 11-20 min'
+            ELSE '4 late 20+ min' END AS lateness,
+       COUNT(*)                       AS reviews,
+       ROUND(AVG(v.rating), 2)        AS avg_rating,
+       ROUND(100 * AVG(v.rating <= 2), 1) AS pct_1_or_2_stars
+FROM reviews v JOIN orders o ON o.order_id = v.order_id
+GROUP BY lateness ORDER BY lateness;
+
+SELECT '== Integrity: totals add up, promo limits respected ==' AS `check`;
+SELECT SUM(total <> subtotal - discount + delivery_fee) AS bad_totals,
+       SUM(subtotal <> (SELECT SUM(quantity * unit_price) FROM order_items i WHERE i.order_id = o.order_id)) AS bad_subtotals,
+       (SELECT COUNT(*) FROM promotions WHERE usage_limit IS NOT NULL AND times_used > usage_limit) AS promos_over_limit,
+       (SELECT COUNT(*) FROM promotions WHERE usage_limit IS NOT NULL AND times_used = usage_limit) AS promos_at_limit
+FROM orders o;
