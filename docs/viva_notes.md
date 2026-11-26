@@ -589,6 +589,64 @@ basket: support 0.021 with about 48 baskets. Confidence alone can't tell a patte
 luck. Fixed by requiring ≥ 10 co-occurring baskets. The top list is now the real pairs
 (Raita ⇒ Chicken Biryani, Onion Rings ⇒ Double Smash Burger, …).
 
+---
+
+## S9 — Delivery-time model (`ml/train_eta.py`) + FastAPI service (`ml/eta_service/`)
+
+**What:** A regression model that predicts `actual_minutes` from 7 features known at
+order time: `distance_km`, `hour`, `day_of_week`, `is_weekend`, `avg_prep_minutes`,
+`items_count`, `current_load`.
+- The best model is saved with joblib to `ml/models/eta_model.joblib` (git-ignored, regenerated).
+- It is served by FastAPI (`POST /predict`) and used by Express for the delivery
+  estimate and `orders.predicted_minutes`.
+- Results are in `docs/ml_results.md`.
+
+| Model (test period, 20,241 orders) | MAE | R² |
+|---|---:|---:|
+| **GradientBoostingRegressor (chosen)** | **4.40 min** | **0.676** |
+| LinearRegression | 5.00 | 0.619 |
+| baseline: old formula 18 + 2.6·km | 8.01 | 0.153 |
+| baseline: API fallback avg_prep + 4·km | 5.58 | 0.542 |
+
+**Why:** The old estimate ignored kitchen speed, rush hour and order size, and it was
+off by 8 minutes on average. The model cuts that error by **45%**. Customers get honest
+ETAs, and late deliveries are what drive bad ratings (S2 rule R8).
+
+**How:**
+1. **Features in SQL.** `current_load` uses a **window function**:
+   `COUNT(*) OVER (PARTITION BY restaurant_id ORDER BY placed_at RANGE BETWEEN INTERVAL 30 MINUTE PRECEDING AND CURRENT ROW) - 1`,
+   which counts the other orders at the same restaurant in the previous 30 minutes.
+   The API computes the identical number at order time, excluding the order itself.
+   (First attempt: the CTE was named `load`, a MySQL reserved word, which gave ERROR
+   1064. It was renamed `kitchen_load`.)
+2. **Time-based split:** train on days before 2026-10-20 and test on the last 20% of
+   days. A random split would leak the future into training and overstate accuracy.
+3. Fit both models and compute **MAE** (average minutes wrong, easy to explain) and
+   **R²** (share of variance explained). Then compare with the two formulas.
+4. Save the lowest-MAE model with its feature list, metrics and cutoff date (one joblib "bundle").
+5. Backfill `predicted_minutes` for the **test period only** (days the model never saw),
+   so the admin chart "predicted vs actual" is an honest out-of-sample picture.
+6. **Serving:**
+   - FastAPI validates the input with Pydantic (out-of-range or missing values get 422).
+   - It builds a one-row DataFrame in the training column order and returns `predicted_minutes`.
+   - Express calls it with a 1.5 s timeout. If the service is down or slow, the API falls
+     back to `avg_prep + 4 × km`, which was tested by stopping the service.
+
+**Examiner Q:** *Why did gradient boosting beat linear regression?*
+**A:** Linear regression gives each feature **one** slope. But `hour` affects delivery
+time in a non-linear way: it peaks at lunch and dinner and is quiet at night, so
+"+1 hour" has no single meaning. Boosting builds many small decision trees, each
+correcting the previous ones' errors. Trees can split on `hour ∈ {12, 13, 19, 20, 21}`
+and capture interactions such as "busy kitchen *and* peak hour". That's why MAE drops
+from 5.00 to 4.40. The linear model is still useful for explaining: its coefficients
+(`docs/ml_results.md`) show about +3 min per km.
+
+**Examiner Q2:** *Is there any data leakage?*
+**A:** The split is by time, so the model never trains on test days. One mild leak is
+noted in ml_results.md: `avg_prep_minutes` was computed by the generator from the full
+history, including test days. In production it would be recomputed from past orders
+only, for example nightly.
+
 **Examiner Q:** *Why do some rules show confidence 1.00, and is that suspicious?*
 **A:** In this synthetic data a side such as Raita is only ever added alongside its own
 main, so every basket with Raita also has Biryani: P(Biryani | Raita) = 1. The rule

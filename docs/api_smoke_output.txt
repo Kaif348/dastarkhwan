@@ -8,7 +8,7 @@ PASS  200 POST   /api/auth/login                           login admin@demo.test
 PASS  200 GET    /api/me                                   me (customer)  -> Daniel Wright / customer
 PASS  401 GET    /api/me                                   me without token -> 401  -> Login required
 PASS  401 GET    /api/me                                   me with bad token -> 401  -> Invalid or expired token
-PASS  201 POST   /api/auth/register                        register new customer  -> user 12, customer 8008
+PASS  201 POST   /api/auth/register                        register new customer  -> user 13, customer 8009
 PASS  409 POST   /api/auth/register                        register same email -> 409  -> Email is already registered
 PASS  400 POST   /api/auth/register                        register missing fields -> 400  -> Missing field(s): full_name, phone, password, address
 
@@ -27,7 +27,7 @@ PASS  400 GET    /api/restaurants/abc                      bad id -> 400  -> Inv
 === customer helpers ===
 PASS  200 GET    /api/addresses                            my addresses  -> 1 address(es)
 PASS  403 GET    /api/addresses                            addresses as owner -> 403  -> Forbidden: requires role customer
-PASS  200 POST   /api/delivery-estimate                    delivery estimate  -> 24 min via fallback, 1.11 km
+PASS  200 POST   /api/delivery-estimate                    delivery estimate  -> 24 min via ml, 1.11 km
 PASS  200 GET    /api/recommendations?items=476            recommendations (cart with a main)  -> 3 suggestion(s): Fries
 PASS  200 GET    /api/recommendations?items=               recommendations (empty cart) -> []  -> []
 PASS  200 POST   /api/promos/validate                      promo WELCOME10 valid  -> discount 2
@@ -35,49 +35,49 @@ PASS  400 POST   /api/promos/validate                      promo expired -> 400 
 PASS  400 POST   /api/promos/validate                      promo unknown -> 400 (SIGNAL)  -> Promo code not found
 
 === orders ===
-PASS  201 POST   /api/orders                               place order (CALL place_order)  -> order 100016, total 20.38, predicted 24 min (fallback)
+PASS  201 POST   /api/orders                               place order (CALL place_order)  -> order 100017, total 20.38, predicted 24 min (ml)
 PASS  check                                                predicted_minutes saved  -> 24
 PASS  200 GET    /api/restaurants/1                        restaurant 1 menu
 PASS  400 POST   /api/orders                               item from another restaurant -> 400 (SIGNAL)  -> Item 3 does not belong to this restaurant
 PASS  403 POST   /api/orders                               order as owner -> 403  -> Forbidden: requires role customer
-PASS  200 GET    /api/orders/mine                          my orders  -> 50 orders, newest 100016
-PASS  200 GET    /api/orders/100016                        order detail + history  -> placed, 2 lines, history: placed
-PASS  404 GET    /api/orders/100016                        someone else's order -> 404  -> Order not found
+PASS  200 GET    /api/orders/mine                          my orders  -> 50 orders, newest 100017
+PASS  200 GET    /api/orders/100017                        order detail + history  -> placed, 2 lines, history: placed
+PASS  404 GET    /api/orders/100017                        someone else's order -> 404  -> Order not found
 
 === owner ===
 PASS  200 GET    /api/owner/orders                         owner orders (active)  -> 1 active
 PASS  200 GET    /api/owner/orders?scope=all               owner orders (all)  -> 100 rows
 PASS  403 GET    /api/owner/orders                         owner endpoint as customer -> 403  -> Forbidden: requires role owner
-PASS  200 PATCH  /api/owner/orders/100016/status           accept order (assign_rider)  -> confirmed, rider 1: Rider 1 assigned
+PASS  200 PATCH  /api/owner/orders/100017/status           accept order (assign_rider)  -> confirmed, rider 1: Rider 1 assigned
 PASS  check                                                rider was assigned
-PASS  400 PATCH  /api/owner/orders/100016/status           illegal jump confirmed -> ready -> 400 (trigger)  -> Illegal status change: confirmed -> ready
-PASS  400 PATCH  /api/owner/orders/100016/status           bad status word -> 400  -> status must be accepted, preparing, ready or cancelled
+PASS  400 PATCH  /api/owner/orders/100017/status           illegal jump confirmed -> ready -> 400 (trigger)  -> Illegal status change: confirmed -> ready
+PASS  400 PATCH  /api/owner/orders/100017/status           bad status word -> 400  -> status must be accepted, preparing, ready or cancelled
 
 === rider ===
 PASS  200 GET    /api/rider/jobs                           rider jobs  -> 1 active, 10 recent
 PASS  check                                                new order is in rider jobs
-PASS  400 PATCH  /api/rider/orders/100016/status           picked_up before ready -> 400 (trigger)  -> Illegal status change: confirmed -> picked_up
-PASS  400 PATCH  /api/rider/orders/100016/status           rider bad status -> 400  -> status must be picked_up or delivered
+PASS  400 PATCH  /api/rider/orders/100017/status           picked_up before ready -> 400 (trigger)  -> Illegal status change: confirmed -> picked_up
+PASS  400 PATCH  /api/rider/orders/100017/status           rider bad status -> 400  -> status must be picked_up or delivered
 PASS  200 PATCH  /api/rider/location                       rider location update
 PASS  200 PATCH  /api/rider/location                       rider location restore
 PASS  400 PATCH  /api/rider/location                       rider location out of range -> 400  -> lat/lng out of range
-PASS  200 PATCH  /api/owner/orders/100016/status           owner cancels order  -> cancelled, payment refunded
+PASS  200 PATCH  /api/owner/orders/100017/status           owner cancels order  -> cancelled, payment refunded
 PASS  200 GET    /api/rider/jobs                           rider status after cancel  -> rider is available
 PASS  check                                                rider freed by trigger
 
 === reviews ===
-PASS  400 POST   /api/orders/100016/review                 review cancelled order -> 400 (trigger)  -> Only delivered orders can be reviewed
+PASS  400 POST   /api/orders/100017/review                 review cancelled order -> 400 (trigger)  -> Only delivered orders can be reviewed
 PASS  201 POST   /api/orders/98534/review                  review delivered order
 PASS  409 POST   /api/orders/98534/review                  review twice -> 409  -> This order has already been reviewed
 PASS  400 POST   /api/orders/98534/review                  rating out of range -> 400  -> rating must be 1-5
 
 === owner menu CRUD ===
 PASS  200 GET    /api/owner/menu-items                     list menu items  -> 13 items
-PASS  201 POST   /api/owner/menu-items                     create menu item  -> item 2578
-PASS  200 PUT    /api/owner/menu-items/2578                update menu item  -> price 11.5, available false
+PASS  201 POST   /api/owner/menu-items                     create menu item  -> item 2579
+PASS  200 PUT    /api/owner/menu-items/2579                update menu item  -> price 11.5, available false
 PASS  400 POST   /api/owner/menu-items                     invalid price -> 400  -> price must be > 0
 PASS  404 PUT    /api/owner/menu-items/3                   other restaurant's item -> 404  -> Menu item not found
-PASS  204 DELETE /api/owner/menu-items/2578                delete menu item
+PASS  204 DELETE /api/owner/menu-items/2579                delete menu item
 PASS  409 DELETE /api/owner/menu-items/476                 delete item with order history -> 409  -> Item appears in past orders; mark it unavailable instead
 
 === admin (views) ===
@@ -87,12 +87,12 @@ PASS  200 GET    /api/admin/sales-daily?days=14            sales-daily (v_daily_
 PASS  200 GET    /api/admin/orders-hourly                  orders-hourly (v_hourly_orders)  -> 24 hours
 PASS  200 GET    /api/admin/top-restaurants?limit=3        top-restaurants (v_restaurant_performance)  -> Short's Pizzeria #1 in Eastwood; King's Biryani House #1 in Harbour View; Dean's Dragon Kitchen #1 in Riverside
 PASS  200 GET    /api/admin/top-items?limit=3              top-items (v_top_items)  -> Garlic Bread, Margherita Pizza, Veggie Supreme Pizza
-PASS  200 GET    /api/admin/delivery-accuracy?days=7       delivery-accuracy (v_delivery_accuracy)  -> 7 days, overall MAE model 24
+PASS  200 GET    /api/admin/delivery-accuracy?days=7       delivery-accuracy (v_delivery_accuracy)  -> 7 days, overall MAE model 4.39
 PASS  200 GET    /api/admin/promos                         list promos  -> 26 promos
-PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE4937 id 31
+PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE51686 id 32
 PASS  400 POST   /api/admin/promos                         bad promo (percent > 100) -> 400 (CHECK)  -> Invalid value: Check constraint 'chk_promotions_percent' is violated.
-PASS  200 PUT    /api/admin/promos/31                      update promo  -> value 20, active false
-PASS  204 DELETE /api/admin/promos/31                      delete promo
+PASS  200 PUT    /api/admin/promos/32                      update promo  -> value 20, active false
+PASS  204 DELETE /api/admin/promos/32                      delete promo
 PASS  409 DELETE /api/admin/promos/1                       delete used promo -> 409  -> Promo was used by orders; deactivate it instead
 
 === misc ===

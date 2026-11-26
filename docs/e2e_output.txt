@@ -5,23 +5,23 @@ PASS  200 GET    /api/me                                   rider profile
 PASS  200 GET    /api/me                                   owner profile
 PASS  200 GET    /api/restaurants/38                       restaurant menu
 PASS  200 GET    /api/addresses                            customer addresses
-PASS  201 POST   /api/orders                               1. customer places order  -> order 100014, total 20.38, predicted 24 min (fallback)
-PASS  200 PATCH  /api/owner/orders/100014/status           2. owner accepts  -> confirmed, Rider 1 assigned
+PASS  201 POST   /api/orders                               1. customer places order  -> order 100018, total 20.38, predicted 24 min (ml)
+PASS  200 PATCH  /api/owner/orders/100018/status           2. owner accepts  -> confirmed, Rider 1 assigned
 PASS  check                                                   rider assigned on accept  -> rider_id 1
 PASS  check                                                   it is the demo rider (nearest)
-PASS  200 PATCH  /api/owner/orders/100014/status           3. owner: preparing
-PASS  200 PATCH  /api/owner/orders/100014/status           4. owner: ready
+PASS  200 PATCH  /api/owner/orders/100018/status           3. owner: preparing
+PASS  200 PATCH  /api/owner/orders/100018/status           4. owner: ready
 PASS  200 GET    /api/rider/jobs                              rider sees the job  -> 1 active, rider busy
 PASS  check                                                   job is in rider list
-PASS  200 PATCH  /api/rider/orders/100014/status           5. rider: picked_up
-PASS  200 PATCH  /api/rider/orders/100014/status           6. rider: delivered  -> delivered_at 2026-11-26 09:18:12, actual 0 min, payment paid
+PASS  200 PATCH  /api/rider/orders/100018/status           5. rider: picked_up
+PASS  200 PATCH  /api/rider/orders/100018/status           6. rider: delivered  -> delivered_at 2026-11-26 09:39:12, actual 0 min, payment paid
 PASS  check                                                   trigger set delivered_at + actual_minutes
 PASS  check                                                   cash payment settled
 PASS  200 GET    /api/rider/jobs                              rider after delivery  -> rider available
 PASS  check                                                   rider freed
-PASS  201 POST   /api/orders/100014/review                 7. customer reviews
-PASS  check                                                   restaurant rating_count +1 (trigger)  -> 361 -> 362, avg 3.77
-PASS  200 GET    /api/orders/100014                           customer views order  -> placed > confirmed > preparing > ready > picked_up > delivered
+PASS  201 POST   /api/orders/100018/review                 7. customer reviews
+PASS  check                                                   restaurant rating_count +1 (trigger)  -> 362 -> 363, avg 3.77
+PASS  200 GET    /api/orders/100018                           customer views order  -> placed > confirmed > preparing > ready > picked_up > delivered
 PASS  check                                                   full history recorded
 PASS  check                                                   review stored
 

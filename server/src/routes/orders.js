@@ -77,7 +77,7 @@ router.post('/', requireRole('customer'), async (req, res) => {
       WHERE o.order_id = ? GROUP BY o.order_id`,
     [orderId]
   );
-  const features = await eta.buildFeatures(o.restaurant_id, o.distance_km, o.items_count);
+  const features = await eta.buildFeatures(o.restaurant_id, o.distance_km, o.items_count, new Date(), orderId);
   const est = await eta.estimate(features);
   await query('UPDATE orders SET predicted_minutes = ? WHERE order_id = ?', [est.minutes, orderId]);
 

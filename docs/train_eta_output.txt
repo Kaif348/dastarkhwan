@@ -1,0 +1,9 @@
+Loaded 94,054 delivered orders (2026-05-29 .. 2026-11-24)
+Train: 73,813 orders before 2026-10-20 | Test: 20,241 orders from 2026-10-20
+  LinearRegression            MAE 5.00 min   R2 0.619   (0.1s)
+  GradientBoostingRegressor   MAE 4.40 min   R2 0.676   (10.9s)
+  Formula at order time: 18 + 2.6*km  MAE 8.01 min   R2 0.153
+  API fallback: avg_prep + 4*km       MAE 5.58 min   R2 0.542
+Best: GradientBoostingRegressor -> saved ml\models\eta_model.joblib
+Backfilled predicted_minutes for 20,241 test-period orders
+Wrote docs\ml_results.md in 18.1s total

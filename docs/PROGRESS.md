@@ -18,15 +18,17 @@ _Updated after every slice. Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Choices
 
 - F (S8): `ml/fbt.py` apriori per restaurant: 6,025 rules in item_association ([output](fbt_output.txt)); recommendations endpoint now returns suggestions.
 
+- G (S9): ETA model: GradientBoosting **MAE 4.40 min** (R² 0.68) vs formula 8.01, LinearRegression 5.00 ([ml_results.md](ml_results.md)).
+  FastAPI `/predict` on :8001; Express uses it (smoke shows `via ml`) and falls back when it is down (tested).
+
 ## In progress
-- G (S9): ETA model + FastAPI service
+- H (S10): docs (performance, normalization, ER diagram, viva notes, README)
 
 ## Remaining
-- H (S10) docs
+- (none after S10)
 
 ## Known issues
 - Role ASSIGNMENT (`db/roles_assign.sql`) needs ROLE_ADMIN: ERROR 1227 as fooddb_app. Run `db/admin_once.sql` once as a MySQL admin. Until then `test_roles.py` applies the same grants directly (D16); all 16 role checks pass either way.
-- `/api/delivery-estimate` uses the formula fallback until S9 provides the ML service (expected).
 
 ## How to run (so far)
 ```
@@ -42,5 +44,7 @@ npm run test:e2e                                           # (in server/) E2E ch
 cd client && npm install && npm run dev                    # UI on http://localhost:5173
 python -m pip install -r ml/requirements.txt
 python ml/fbt.py                                           # fills item_association
+python ml/train_eta.py                                      # trains + saves ml/models/eta_model.joblib
+python -m uvicorn main:app --app-dir ml/eta_service --port 8001   # ETA service
 python db/tests/concurrency_demo.py
 ```

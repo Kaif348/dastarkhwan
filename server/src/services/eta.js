@@ -8,14 +8,17 @@ const { query } = require('../db');
 const ML_TIMEOUT_MS = 1500;
 
 // Features exactly as ml/train_eta.py defines them.
-async function buildFeatures(restaurantId, distanceKm, itemsCount, when = new Date()) {
+// current_load = OTHER orders at this restaurant in the last 30 minutes
+// (excludeOrderId: when called right after placing an order, don't count it).
+async function buildFeatures(restaurantId, distanceKm, itemsCount, when = new Date(), excludeOrderId = 0) {
   const [r] = await query(
     `SELECT avg_prep_minutes,
             (SELECT COUNT(*) FROM orders o
               WHERE o.restaurant_id = r.restaurant_id
+                AND o.order_id <> ?
                 AND o.placed_at >= NOW() - INTERVAL 30 MINUTE) AS current_load
        FROM restaurants r WHERE r.restaurant_id = ?`,
-    [restaurantId]
+    [excludeOrderId, restaurantId]
   );
   if (!r) return null;
   const dayOfWeek = (when.getDay() + 6) % 7;          // Monday = 0 ... Sunday = 6 (pandas convention)
