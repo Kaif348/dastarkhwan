@@ -25,7 +25,7 @@ async function main() {
   const placed = await call('1. customer places order', 'POST', '/api/orders', {
     token: cust, expect: 201,
     body: { restaurant_id: rid, address_id: addr.address_id, items: [{ item_id: main.item_id, qty: 2 }, { item_id: side.item_id }], payment_method: 'cash' },
-    note: (d) => `order ${d.order_id}, total ${d.total}, predicted ${d.predicted_minutes} min (${d.eta_source})` });
+    note: (d) => `order ${d.order_id}, total Rs ${d.total}, predicted ${d.predicted_minutes} min (${d.eta_source})` });
   const oid = placed.data.order_id;
 
   // 2. owner accepts -> assign_rider runs

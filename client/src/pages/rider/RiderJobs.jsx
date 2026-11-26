@@ -1,7 +1,7 @@
 // Rider jobs: active deliveries with Picked up / Delivered buttons.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
-import api, { errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
+import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
 
 export default function RiderJobs() {
   const [data, setData] = useState(null);
@@ -64,7 +64,7 @@ export default function RiderJobs() {
             {data.recent.map((j) => (
               <TableRow key={j.order_id}>
                 <TableCell>#{j.order_id}</TableCell><TableCell>{j.restaurant_name}</TableCell>
-                <TableCell>{j.placed_at.slice(0, 16)}</TableCell>
+                <TableCell>{dateTime(j.placed_at)}</TableCell>
                 <TableCell><Chip size="small" label={STATUS_LABEL[j.status]} color={STATUS_COLOR[j.status]} /></TableCell>
               </TableRow>
             ))}

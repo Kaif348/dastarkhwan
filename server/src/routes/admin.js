@@ -63,6 +63,17 @@ const PROMO_COLS = 'promo_id, code, restaurant_id, discount_type, discount_value
 const toDt = (v) => (v ? String(v).replace('T', ' ').slice(0, 19) : v);   // accept <input type=datetime-local>
 const nullable = (v) => (v === '' || v === undefined ? null : v);
 
+// Promo amounts are whole rupees (flat value, cap, minimum order) and whole
+// percentages, same rule as the schema CHECK, but with a readable message.
+function checkWholeRupees(b) {
+  for (const f of ['discount_value', 'max_discount', 'min_order']) {
+    const v = nullable(b[f]);
+    if (v !== null && v !== undefined && !Number.isInteger(Number(v))) {
+      throw new HttpError(400, `${f} must be a whole number (rupees or percent)`);
+    }
+  }
+}
+
 router.get('/promos', async (req, res) => {
   const rows = await query(`SELECT ${PROMO_COLS} FROM promotions ORDER BY valid_to DESC, code`);
   res.json(rows.map((p) => ({ ...p, is_active: Boolean(p.is_active) })));
@@ -75,6 +86,7 @@ router.post('/promos', async (req, res) => {
   const b = req.body;
   requireFields(b, ['code', 'discount_type', 'discount_value', 'valid_from', 'valid_to']);
   if (!['percent', 'flat'].includes(b.discount_type)) throw new HttpError(400, 'discount_type must be percent or flat');
+  checkWholeRupees(b);
   const r = await query(
     `INSERT INTO promotions (code, restaurant_id, discount_type, discount_value, max_discount, min_order,
                              valid_from, valid_to, usage_limit, is_active)
@@ -91,6 +103,7 @@ router.post('/promos', async (req, res) => {
 router.put('/promos/:id', async (req, res) => {
   const id = toId(req.params.id);
   const b = req.body;
+  checkWholeRupees(b);
   const r = await query(
     `UPDATE promotions SET
         discount_value = COALESCE(?, discount_value), max_discount = COALESCE(?, max_discount),

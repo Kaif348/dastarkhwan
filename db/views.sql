@@ -65,8 +65,8 @@ SELECT DATE(placed_at)                                   AS sales_date,
        SUM(status = 'delivered')                         AS delivered_orders,
        SUM(status = 'cancelled')                         AS cancelled_orders,
        ROUND(100 * AVG(status = 'cancelled'), 2)         AS cancel_rate_pct,
-       ROUND(SUM(IF(status = 'delivered', total, 0)), 2) AS revenue,
-       ROUND(AVG(IF(status = 'delivered', total, NULL)), 2) AS avg_order_value
+       ROUND(SUM(IF(status = 'delivered', total, 0))) AS revenue,
+       ROUND(AVG(IF(status = 'delivered', total, NULL))) AS avg_order_value
   FROM orders
  GROUP BY DATE(placed_at);
 
@@ -77,7 +77,7 @@ CREATE OR REPLACE VIEW v_hourly_orders AS
 SELECT HOUR(placed_at)                                  AS hour_of_day,
        COUNT(*)                                         AS orders,
        ROUND(100 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS pct_of_orders,
-       ROUND(AVG(total), 2)                             AS avg_total
+       ROUND(AVG(total))                             AS avg_total
   FROM orders
  GROUP BY HOUR(placed_at);
 
@@ -88,7 +88,7 @@ CREATE OR REPLACE VIEW v_top_items AS
 SELECT m.item_id, m.name AS item_name, mc.name AS category,
        r.restaurant_id, r.name AS restaurant_name,
        SUM(oi.quantity)                           AS units_sold,
-       ROUND(SUM(oi.quantity * oi.unit_price), 2) AS revenue,
+       ROUND(SUM(oi.quantity * oi.unit_price)) AS revenue,
        RANK() OVER (ORDER BY SUM(oi.quantity) DESC) AS sales_rank
   FROM order_items oi
   JOIN orders o      ON o.order_id = oi.order_id AND o.status = 'delivered'
@@ -105,7 +105,7 @@ CREATE OR REPLACE VIEW v_restaurant_performance AS
 SELECT r.restaurant_id, r.name, r.area, rcs.primary_cuisine AS cuisine,
        COUNT(o.order_id)                                   AS orders,
        SUM(o.status = 'delivered')                         AS delivered_orders,
-       ROUND(SUM(IF(o.status = 'delivered', o.total, 0)), 2) AS revenue,
+       ROUND(SUM(IF(o.status = 'delivered', o.total, 0))) AS revenue,
        ROUND(100 * AVG(o.status = 'cancelled'), 2)         AS cancel_rate_pct,
        ROUND(AVG(o.actual_minutes), 1)                     AS avg_delivery_minutes,
        r.rating_avg, r.rating_count,
@@ -120,10 +120,10 @@ SELECT r.restaurant_id, r.name, r.area, rcs.primary_cuisine AS cuisine,
 -- v_kpi_summary: the headline numbers, one row.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_kpi_summary AS
-SELECT ROUND(SUM(IF(status = 'delivered', total, 0)), 2)    AS revenue,
+SELECT ROUND(SUM(IF(status = 'delivered', total, 0)))    AS revenue,
        COUNT(*)                                             AS order_count,
        SUM(status = 'delivered')                            AS delivered_orders,
-       ROUND(AVG(IF(status = 'delivered', total, NULL)), 2) AS avg_order_value,
+       ROUND(AVG(IF(status = 'delivered', total, NULL))) AS avg_order_value,
        ROUND(100 * AVG(status = 'cancelled'), 2)            AS cancellation_rate_pct,
        ROUND(AVG(actual_minutes), 1)                        AS avg_delivery_minutes,
        (SELECT COUNT(*) FROM restaurants WHERE is_active)   AS active_restaurants,

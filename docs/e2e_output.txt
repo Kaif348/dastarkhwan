@@ -5,7 +5,7 @@ PASS  200 GET    /api/me                                   rider profile
 PASS  200 GET    /api/me                                   owner profile
 PASS  200 GET    /api/restaurants/22                       restaurant menu
 PASS  200 GET    /api/addresses                            customer addresses
-PASS  201 POST   /api/orders                               1. customer places order  -> order 100013, total 21.3, predicted 47 min (fallback)
+PASS  201 POST   /api/orders                               1. customer places order  -> order 100013, total Rs 1466, predicted 46 min (ml)
 PASS  200 PATCH  /api/owner/orders/100013/status           2. owner accepts  -> accepted, Rider 1 assigned
 PASS  check                                                   rider assigned on accept  -> rider_id 1
 PASS  check                                                   it is the demo rider (nearest)
@@ -14,13 +14,13 @@ PASS  200 PATCH  /api/owner/orders/100013/status           4. owner: ready
 PASS  200 GET    /api/rider/jobs                              rider sees the job  -> 1 active, rider busy
 PASS  check                                                   job is in rider list
 PASS  200 PATCH  /api/rider/orders/100013/status           5. rider: picked_up
-PASS  200 PATCH  /api/rider/orders/100013/status           6. rider: delivered  -> delivered_at 2026-11-26 14:59:47, actual 0 min, payment paid
+PASS  200 PATCH  /api/rider/orders/100013/status           6. rider: delivered  -> delivered_at 2026-11-26 21:46:54, actual 0 min, payment paid
 PASS  check                                                   trigger set delivered_at + actual_minutes
 PASS  check                                                   cash payment settled
 PASS  200 GET    /api/rider/jobs                              rider after delivery  -> rider available
 PASS  check                                                   rider freed
 PASS  201 POST   /api/orders/100013/review                 7. customer reviews
-PASS  check                                                   restaurant rating_count +1 (trigger)  -> 1657 -> 1658, avg 4.47
+PASS  check                                                   restaurant rating_count +1 (trigger)  -> 1650 -> 1651, avg 4.47
 PASS  200 GET    /api/orders/100013                           customer views order  -> placed > accepted > preparing > ready > picked_up > delivered
 PASS  check                                                   full history recorded
 PASS  check                                                   review stored

@@ -7,6 +7,8 @@
 -- PASS/FAIL table, then deletes the fixtures again.
 -- =============================================================================
 USE food_delivery;
+-- Pakistan time (PKT = UTC+5, no daylight saving), the same clock the API sessions use.
+SET time_zone = '+05:00';
 
 DELIMITER $$
 
@@ -78,9 +80,9 @@ INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
 VALUES (@c, 'Home', '1 Test Street', 'Test Area', 31.900000, 74.700000, TRUE);
 SET @a = LAST_INSERT_ID();
 
--- Open 24h (opens = closes), minimum order 10.00.
+-- Open 24h (opens = closes), minimum order Rs 1,000. All money is whole rupees.
 INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
-VALUES ('TST Open Kitchen', 'Test Area', 31.905000, 74.705000, '00:00', '00:00', 10.00);
+VALUES ('TST Open Kitchen', 'Test Area', 31.905000, 74.705000, '00:00', '00:00', 1000.00);
 SET @r_open = LAST_INSERT_ID();
 
 -- Opens 1h from now, closes 2h from now -> closed right now, whatever the clock says.
@@ -90,13 +92,13 @@ VALUES ('TST Closed Kitchen', 'Test Area', 31.905000, 74.705000,
         SEC_TO_TIME(MOD(TIME_TO_SEC(CURTIME()) + 7200, 86400)), 0.00);
 SET @r_closed = LAST_INSERT_ID();
 
-INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Main', 1, 8.00, TRUE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Main', 1, 800.00, TRUE);
 SET @i_main = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Side', 2, 3.00, TRUE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Side', 2, 300.00, TRUE);
 SET @i_side = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Sold Out', 1, 5.00, FALSE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_open, 'TST Sold Out', 1, 500.00, FALSE);
 SET @i_off = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_closed, 'TST Other Main', 1, 9.00, TRUE);
+INSERT INTO menu_items (restaurant_id, name, category_id, price, is_available) VALUES (@r_closed, 'TST Other Main', 1, 900.00, TRUE);
 SET @i_other = LAST_INSERT_ID();
 
 -- a staff account (not a customer) to prove place_order checks the role
@@ -105,16 +107,16 @@ VALUES ('TST Admin', 'po.admin@tests.invalid', REPEAT('x', 60), 'admin');
 SET @u_admin = LAST_INSERT_ID();
 
 INSERT INTO promotions (code, restaurant_id, discount_type, discount_value, max_discount, min_order, valid_from, valid_to, usage_limit, times_used)
-VALUES ('TST_OK',      @r_open, 'percent', 10, 5.00, 0.00, NOW() - INTERVAL 1 DAY,  NOW() + INTERVAL 30 DAY, NULL, 0),
+VALUES ('TST_OK',      @r_open, 'percent', 10, 500.00, 0.00, NOW() - INTERVAL 1 DAY,  NOW() + INTERVAL 30 DAY, NULL, 0),
        ('TST_EXPIRED', NULL,    'percent', 10, NULL, 0.00, NOW() - INTERVAL 30 DAY, NOW() - INTERVAL 1 DAY,  NULL, 0),
-       ('TST_ONCE',    NULL,    'flat',     2, NULL, 0.00, NOW() - INTERVAL 1 DAY,  NOW() + INTERVAL 30 DAY, 1,    0);
+       ('TST_ONCE',    NULL,    'flat',   200, NULL, 0.00, NOW() - INTERVAL 1 DAY,  NOW() + INTERVAL 30 DAY, 1,    0);
 
 -- Carts as JSON (user variables, so the SQL strings below stay readable).
-SET @cart_ok      = JSON_ARRAY(JSON_OBJECT('item_id', @i_main, 'qty', 1), JSON_OBJECT('item_id', @i_side));  -- 11.00
+SET @cart_ok      = JSON_ARRAY(JSON_OBJECT('item_id', @i_main, 'qty', 1), JSON_OBJECT('item_id', @i_side));  -- Rs 1,100
 SET @cart_closed  = JSON_ARRAY(JSON_OBJECT('item_id', @i_other, 'qty', 2));
 SET @cart_foreign = JSON_ARRAY(JSON_OBJECT('item_id', @i_main), JSON_OBJECT('item_id', @i_other));
 SET @cart_off     = JSON_ARRAY(JSON_OBJECT('item_id', @i_main), JSON_OBJECT('item_id', @i_side), JSON_OBJECT('item_id', @i_off));
-SET @cart_small   = JSON_ARRAY(JSON_OBJECT('item_id', @i_side));                                            -- 3.00
+SET @cart_small   = JSON_ARRAY(JSON_OBJECT('item_id', @i_side));                                            -- Rs 300
 
 -- ---------------------------------------------------------------- cases
 -- T1 success (with a valid 10% promo)
@@ -123,11 +125,15 @@ CALL tst_expect('T1 success: valid order + promo',
 CALL tst_check('T1a order row created as placed',
   (SELECT status = 'placed' FROM orders WHERE order_id = @o1),
   (SELECT CONCAT('order ', order_id, ' status=', status) FROM orders WHERE order_id = @o1));
-CALL tst_check('T1b subtotal 11.00, discount 1.10, total = sub - disc + fee',
-  (SELECT subtotal = 11.00 AND discount = 1.10 AND total = subtotal - discount + delivery_fee FROM orders WHERE order_id = @o1),
+CALL tst_check('T1b subtotal Rs 1,100, discount Rs 110, total = sub - disc + fee',
+  (SELECT subtotal = 1100 AND discount = 110 AND total = subtotal - discount + delivery_fee FROM orders WHERE order_id = @o1),
   (SELECT CONCAT('sub=', subtotal, ' disc=', discount, ' fee=', delivery_fee, ' total=', total, ' km=', distance_km) FROM orders WHERE order_id = @o1));
+CALL tst_check('T1h fee = Rs 50 + Rs 15/km, rounded to whole rupees',
+  (SELECT delivery_fee = ROUND(50 + 15 * distance_km) AND delivery_fee = ROUND(delivery_fee)
+          AND total = ROUND(total) FROM orders WHERE order_id = @o1),
+  (SELECT CONCAT('fee=', delivery_fee, ' for ', distance_km, ' km') FROM orders WHERE order_id = @o1));
 CALL tst_check('T1c 2 line items with price snapshot',
-  (SELECT COUNT(*) = 2 AND SUM(quantity * unit_price) = 11.00 FROM order_items WHERE order_id = @o1),
+  (SELECT COUNT(*) = 2 AND SUM(quantity * unit_price) = 1100 FROM order_items WHERE order_id = @o1),
   (SELECT CONCAT(COUNT(*), ' items, sum=', SUM(quantity * unit_price)) FROM order_items WHERE order_id = @o1));
 CALL tst_check('T1d card payment recorded as paid',
   (SELECT status = 'paid' AND amount = (SELECT total FROM orders WHERE order_id = @o1) FROM payments WHERE order_id = @o1),
@@ -166,8 +172,8 @@ CALL tst_expect('T6b single-use promo: second use refused',
   'CALL place_order(@c, @r_open, @a, @cart_ok, ''TST_ONCE'', ''cash'', @ox)', 'usage limit reached');
 
 -- T7 below restaurant minimum
-CALL tst_expect('T7 below min order (3.00 < 10.00)',
-  'CALL place_order(@c, @r_open, @a, @cart_small, NULL, ''card'', @ox)', 'below the restaurant minimum');
+CALL tst_expect('T7 below min order (Rs 300 < Rs 1,000)',
+  'CALL place_order(@c, @r_open, @a, @cart_small, NULL, ''card'', @ox)', 'Subtotal Rs 300 is below the restaurant minimum of Rs 1,000');
 
 -- T9 only a customer can order (orders.customer_id references users; the FK
 --    cannot check the role, so place_order does)

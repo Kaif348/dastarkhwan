@@ -3,6 +3,11 @@
 // always with `?` placeholders: values are escaped by the driver, never
 // concatenated into SQL (prevents SQL injection).
 const path = require('path');
+
+// Pakistan time everywhere. The app runs in Islamabad/Rawalpindi, so "now" means
+// Pakistan Standard Time (PKT = UTC+5, no daylight saving: identical to Asia/Karachi).
+// 1) Node: JS Dates (e.g. the hour/day features for the ETA model) use Asia/Karachi.
+process.env.TZ = 'Asia/Karachi';
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 const mysql = require('mysql2/promise');
 
@@ -17,6 +22,13 @@ const pool = mysql.createPool({
   dateStrings: true,     // DATETIME comes back as 'YYYY-MM-DD HH:MM:SS' (no time-zone shifting)
   decimalNumbers: true,  // DECIMAL comes back as a JS number, not a string
 });
+
+// 2) MySQL: the server's default time zone is UTC (+00:00), so NOW()/CURTIME()
+//    inside place_order, the triggers and "open now" would be 5 hours behind.
+//    Every new pooled connection switches its session to PKT first. (The named
+//    zone 'Asia/Karachi' needs the time-zone tables, which an app user can't load;
+//    '+05:00' is the same thing because Pakistan has no daylight saving.)
+pool.on('connection', (conn) => conn.query("SET time_zone = '+05:00'"));
 
 // Run one parameterized statement and return the rows.
 async function query(sql, params = []) {

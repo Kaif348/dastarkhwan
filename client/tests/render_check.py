@@ -54,16 +54,16 @@ pages = [
     ("guest  /restaurants", "/restaurants", None, None, ["Restaurants", "Open"]),
     ("guest  /login", "/login", None, None, ["Log in", "Demo logins"]),
     ("guest  /owner -> login redirect", "/owner", None, None, ["Log in"]),
-    ("cust   /restaurants/:id (cart+ETA)", f"/restaurants/{rid}", cust, cart, ["Your cart", "Delivery ~", "Subtotal"]),
-    ("cust   /checkout", "/checkout", cust, cart, ["Checkout", "Deliver to", "Place order"]),
-    ("cust   /orders", "/orders", cust, None, ["My orders", "Delivered"]),
-    ("cust   /orders/:id (tracking)", f"/orders/{last_order}", cust, None, ["Order #", "Picked up", "Your review"]),
+    ("cust   /restaurants/:id (cart+ETA)", f"/restaurants/{rid}", cust, cart, ["Your cart", "Delivery ~", "Subtotal", "Rs "]),
+    ("cust   /checkout", "/checkout", cust, cart, ["Checkout", "Deliver to", "Place order", "Rs 50 + Rs 15 per km", "JazzCash"]),
+    ("cust   /orders", "/orders", cust, None, ["My orders", "Delivered", "Rs "]),
+    ("cust   /orders/:id (tracking)", f"/orders/{last_order}", cust, None, ["Order #", "Picked up", "Your review", "Rs "]),
     ("cust   /owner -> own home", "/owner", cust, None, ["Restaurants"]),
     ("owner  /owner", "/owner", owner, None, ["Incoming orders"]),
-    ("owner  /owner/menu", "/owner/menu", owner, None, ["Menu", "Add item"]),
+    ("owner  /owner/menu", "/owner/menu", owner, None, ["Menu", "Add item", "Price (Rs)"]),
     ("rider  /rider", "/rider", rider, None, ["My jobs", "Recent"]),
-    ("admin  /admin", "/admin", admin, None, ["Admin dashboard", "Revenue (delivered)", "Orders by hour"]),
-    ("admin  /admin/promos", "/admin/promos", admin, None, ["Promotions", "WELCOME10"]),
+    ("admin  /admin", "/admin", admin, None, ["Admin dashboard", "Revenue (delivered)", "Orders by hour", "Rs "]),
+    ("admin  /admin/promos", "/admin/promos", admin, None, ["Promotions", "WELCOME10", "FEAST300", "Rs "]),
 ]
 ok_all = True
 for name, to, auth, c, expect in pages:

@@ -91,7 +91,7 @@ single-column FK index, because the composite's leftmost column can enforce the 
 
 ## S2 — Seeded data generator (`data/generate_data.py`) and realism checks
 
-**What:** A Python script (PyMySQL, `seed=42`; Pakistani names/mobiles from `data/pakistani_names.py`, street lines from Faker) that fills every table:
+**What:** A Python script (PyMySQL, `seed=42`; Pakistani names, fake `0300-00000xx` phones and local street lines from `data/pakistani_names.py`; all money in whole rupees) that fills every table:
 8,000 customers, 12,016 addresses, 200 restaurants, 2,577 menu items, 350 riders,
 26 promotions, 100,000 orders, 276,606 order items, 485,622 status-history rows,
 100,000 payments and 34,221 reviews. `data/realism_checks.sql` proves each
@@ -123,24 +123,25 @@ identical, so before/after timings compare the same data.
    - **R6:** every main has a usual side and drink
    - **R7:** delivery time = prep (+6 min at peak) + 3 min/km of travel + noise + rare long delays
    - **R8:** rating falls 0.08 stars per minute of lateness
-6. Money is computed in integer cents and only formatted to `DECIMAL` at the end,
+6. Money is computed in whole rupees (Python integers) and only formatted to `DECIMAL` at the end,
    so `total = subtotal − discount + delivery_fee` holds exactly (the check found 0 bad rows).
 7. Restaurants are only chosen if open at the order's hour (overnight and 24h rules
    included), and baskets are topped up to the restaurant's `min_order`, so the
    history obeys the same rules `place_order` will enforce.
 8. Recomputes the `rating_avg` cache once, at the end of the load, then runs `ANALYZE TABLE`.
 
-**Results** (current data: real Islamabad/Rawalpindi areas, D29; `docs/realism_checks_output.txt`):
+**Results** (current data: real Islamabad/Rawalpindi areas and PKR prices, D32; `docs/realism_checks_output.txt`):
 | Rule | Result |
 |------|--------|
 | R1 hours | peaks at 13:00 (9.7%) and 20:00 (12.2%); 04:00 = 0.2% |
 | R2 weekend | 683 orders/day on weekends vs 500 on weekdays (+37%) |
-| R3 popularity | top 10 restaurants (5%) = 41.0% of orders |
-| R4 cancellations | 5.81% overall; peak 7.04% vs off-peak 4.50% |
-| R5 promos | 20.2% of orders, average discount 2.73 |
-| R6 pairs | top pairs: Daal Makhani + Plain Naan, Mutton Karahi + Garlic Naan, Chicken Biryani + Raita, Cheeseburger + Fries |
-| R7 distance | 0–2 km: 25.5 min → 8+ km: 50.2 min |
-| R8 ratings | on time 4.44★ → 20+ min late 2.16★ (64% are 1–2★) |
+| R3 popularity | top 10 restaurants (5%) = 40.8% of orders |
+| R4 cancellations | 5.81% overall; peak 7.01% vs off-peak 4.53% |
+| R5 promos | 18.3% of orders, average discount Rs 253 |
+| R6 pairs | top pairs: Mutton Karahi + Garlic Naan, Daal Makhani + Plain Naan, Chicken Tikka + Garlic Naan, Chicken Biryani + Raita, Cheeseburger + Fries |
+| R7 distance | 0–2 km: 25.5 min → 8+ km: 50.1 min |
+| R8 ratings | on time 4.44★ → 20+ min late 2.20★ (62% are 1–2★) |
+| Money (PKR) | Biryani Rs 480–600, Raita Rs 90–110, Cola Rs 110–140, Fries Rs 260–330, burgers Rs 590–890, pizza Rs 1,270–2,400, Karahi Rs 1,890–2,410; min orders Rs 300–800; fees Rs 50–272 (avg Rs 106, 0 mismatches); average order Rs 2,660 |
 
 (The first S2 run, before the rebuild, gave the same patterns with slightly different numbers, e.g. top-10 share 45%.)
 
@@ -563,7 +564,7 @@ result. The CTE computes `rn` first, and the outer query filters `WHERE rn <= 3`
 
 **What:** Market-basket analysis with mlxtend `apriori` + `association_rules`.
 - 94,193 non-cancelled baskets → 5,965 rules with lift > 1, each seen in ≥ 10 baskets.
-- The top 5 per item are kept: **5,854 rules** in `item_association`
+- The top 5 per item are kept: **5,879 rules** in `item_association`
   (`docs/fbt_output.txt`).
 - The API's `GET /recommendations?items=…` reads them, and the menu page shows them
   under "People also ordered".
@@ -583,7 +584,7 @@ pairs exist; this slice *learns* them back from the data.
 5. `DELETE` + `INSERT` into `item_association` in **one transaction**, so the API never
    sees a half-written table.
 
-**The three measures (example: Mutton Karahi ⇒ Garlic Naan at Hussain's Tandoor):**
+**The three measures (example: Mutton Karahi ⇒ Garlic Naan at Iqbal's Tandoor):**
 - **support** = share of baskets containing both items = **0.17**.
 - **confidence** = P(Garlic Naan | Mutton Karahi) = **0.64**: 64% of carts with a Mutton Karahi also have Garlic Naan.
 - **lift** = confidence / P(Garlic Naan) = **2.03**: Garlic Naan is about twice as likely when there's a
@@ -617,9 +618,9 @@ order time: `distance_km`, `hour`, `day_of_week`, `is_weekend`, `avg_prep_minute
 
 | Model (test period, 20,298 orders) | MAE | R² |
 |---|---:|---:|
-| **GradientBoostingRegressor (chosen)** | **4.46 min** | **0.662** |
-| LinearRegression | 5.05 | 0.603 |
-| baseline: old formula 18 + 2.6·km | 7.16 | 0.275 |
+| **GradientBoostingRegressor (chosen)** | **4.42 min** | **0.660** |
+| LinearRegression | 4.98 | 0.604 |
+| baseline: old formula 18 + 2.6·km | 7.14 | 0.268 |
 | baseline: API fallback avg_prep + 4·km | 5.66 | 0.520 |
 
 **Why:** The old estimate ignored kitchen speed, rush hour and order size, and it was
@@ -652,7 +653,7 @@ time in a non-linear way: it peaks at lunch and dinner and is quiet at night, so
 "+1 hour" has no single meaning. Boosting builds many small decision trees, each
 correcting the previous ones' errors. Trees can split on `hour ∈ {12, 13, 19, 20, 21}`
 and capture interactions such as "busy kitchen *and* peak hour". That's why MAE drops
-from 5.05 to 4.46. The linear model is still useful for explaining: its coefficients
+from 4.98 to 4.42. The linear model is still useful for explaining: its coefficients
 (`docs/ml_results.md`) show about +3 min per km.
 
 **Examiner Q2:** *Is there any data leakage?*
@@ -814,7 +815,7 @@ _All skip their logic when `@loading_history = 1`, the session-only bulk-load by
 
 ### `v_delivery_accuracy`
 - **What:** per day: average actual vs formula vs ML model, and MAE for each.
-- **Why:** the "predicted vs actual" chart, which shows the model beating the formula (MAE 4.4 vs 8.0).
+- **Why:** the "predicted vs actual" chart, which shows the model beating the formula (MAE 4.4 vs 7.1).
 - **How:** delivered orders, `GROUP BY` day, `AVG(ABS(CAST(actual AS SIGNED) - CAST(predicted AS SIGNED)))`.
 - **Q:** *Why the CASTs?* **A:** Both columns are UNSIGNED, and unsigned − unsigned can't go negative in MySQL (ERROR 1690, met in S2). Casting both to SIGNED makes the difference valid before ABS.
 
@@ -859,7 +860,7 @@ _All skip their logic when `@loading_history = 1`, the session-only bulk-load by
 
 | Query | Before | After | Speed-up |
 |---|---|---|---|
-| Live board (Q4) | 44.9 ms | 0.27 ms | ~168× |
+| Live board (Q4) | 31.1 ms | 0.23 ms | ~134× |
 | Cancelled last week (Q5) | 37.5 ms | 0.72 ms | ~52× |
 | Orders per hour (Q3) | 35.3 ms | 2.6 ms | ~13× |
 | Restaurant dashboard (Q1) | 0.91 ms | 0.60 ms | 1.5× (the FK index already helped) |
@@ -962,7 +963,7 @@ regenerating is cheap and reproducible, and keeps every derived number consisten
   `orders.customer_id` and `addresses.customer_id` reference `users(user_id)`.
 - **`cuisine`** (lookup) + **`restaurant_cuisine`** (M:N, composite PK
   `(restaurant_id, cuisine_id)`, `is_primary`). This replaces `restaurants.cuisine`.
-  Example: Hussain's Tandoor (called Mccarty's Tandoor before D31) = South Asian (primary) + BBQ.
+  Example: Iqbal's Tandoor (restaurant 22) = South Asian (primary) + BBQ.
 - **`menu_category`** (lookup: main/side/drink/dessert with label and sort order).
   `menu_items.category_id` is an FK to it and replaces the old ENUM.
 - **`promo_redemption`** (`order_id` UNIQUE), written by `place_order` in the order's
@@ -1067,3 +1068,55 @@ the rule would hold only for data that came through this one endpoint.
 But unlike the US 555 range, Pakistan has no reserved fictional range, so a random number
 *can* belong to someone. The README says so. For a public demo, a safer choice would be a
 clearly fake block (e.g. all `0300-00000xx`, as the test fixtures use).
+
+---
+
+## Change 2026-11-26: Pakistan localisation, PKR and Asia/Karachi time (D32)
+
+**What:**
+1. **Money is whole Pakistani rupees.** Chicken Biryani costs about Rs 480–610, Raita Rs 90–110, a soft
+   drink Rs 110–140, burgers Rs 590–890, fries Rs 260–330, pizza Rs 1,270–2,400 and Mutton Karahi
+   Rs 1,890–2,410. Minimum orders are Rs 300–800. Flat promos are Rs 100–300 (`FLASH100`, `SAVE200`,
+   `FEAST300`), percent promos 10–25 %. The delivery fee is **Rs 50 + Rs 15 per km**. The average order is
+   about Rs 2,660 and total revenue is Rs 250.9 million.
+2. The UI shows every amount as **"Rs 1,250"** (one helper, `money()` in `client/src/api.js`). Charts use
+   "Rs 12k" axes, and dates are day-first ("24 Nov 2026, 13:05").
+3. **Phones:** every generated person has a number from the fake block `0300-0000000…99`.
+4. **Addresses** are local style: "House 12, Street 4, G-9/2", "Office 7, Plaza 15, Jinnah Avenue,
+   Blue Area", "House 45, Bank Road, Saddar, Rawalpindi".
+5. **Clock:** Pakistan Standard Time everywhere.
+
+**How (step by step):**
+1. **Generator:** base prices are in rupees. Each restaurant multiplies them by a random 0.90–1.15 and
+   rounds to the nearest Rs 10. `money(rupees)` writes `'1250.00'`.
+2. **Fee formula in two places, same answer:** `place_order` does `ROUND(50 + 15 * v_km)`. The
+   generator computes the same thing with integers on the *stored* distance (hundredths of a km):
+   `(5000 + 15·km_100 + 50) // 100`. Why so careful? MySQL's `ROUND` rounds halves **up**
+   (51.5 → 52, 52.5 → 53). Python's `round` rounds halves to **even** (52.5 → 52). The first rebuild
+   found 4,241 orders whose fee disagreed by Rs 1, and the realism check `bad_fees` caught it. Now it is 0.
+3. **Database rule:** CHECKs `price = ROUND(price)` and so on. `DECIMAL(10,2)` was kept: it
+   already fits (max Rs 99,999,999.99; the largest order is about Rs 24,000), and changing the type would
+   touch every procedure and view for no gain. Percent discounts are rounded to whole rupees in `check_promo`.
+4. **API:** owner prices and admin promo amounts must be whole numbers (readable 400 before the
+   CHECK fires). SIGNAL messages print rupees: "Subtotal Rs 300 is below the restaurant minimum of Rs 1,000".
+5. **Time zone:** the MySQL server's default was **UTC**, so `NOW()` in `place_order`, the
+   triggers and "open now" was 5 hours behind Islamabad. A lunch order at 13:00 was stored as 08:00. Fix in
+   `server/src/db.js`: `pool.on('connection', c => c.query("SET time_zone = '+05:00'"))` and
+   `process.env.TZ = 'Asia/Karachi'`. A smoke test checks that the session offset is 300 minutes and that a new order's
+   `placed_at` is the Karachi wall-clock time.
+
+**Examiner Q:** *Why `'+05:00'` and not `'Asia/Karachi'`?*
+**A:** A named zone needs MySQL's time-zone tables (`mysql.time_zone_name`), which only an
+administrator can load. Our app user has no such rights, by design. Pakistan has had no daylight
+saving time since 2009, so `+05:00` is exactly Asia/Karachi all year. If Pakistan ever brought DST
+back, an admin would load the tables and we would change one string.
+
+**Examiner Q2:** *Why not store money as INT rupees?*
+**A:** Either works. `DECIMAL` is the standard type for money (exact, unlike `FLOAT`). Keeping
+`DECIMAL(10,2)` meant no change to every procedure variable, view and API column. The *whole rupee*
+rule is a business rule, so it is a CHECK, which is easy to drop if paisa were ever needed.
+
+**Examiner Q3:** *Why are all phone numbers 0300-00000xx?*
+**A:** Pakistan has no reserved fictional range, so random `03XX` numbers could belong to real people.
+Zeros are obviously fake but still pass the format CHECK. Phones aren't UNIQUE, so 100 numbers shared by
+8,350 people is fine for synthetic data.

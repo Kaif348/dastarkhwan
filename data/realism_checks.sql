@@ -88,3 +88,20 @@ SELECT SUM(total <> subtotal - discount + delivery_fee) AS bad_totals,
        -- a discount without a redemption (or the reverse) would be inconsistent
        SUM((o.discount > 0) <> EXISTS (SELECT 1 FROM promo_redemption r WHERE r.order_id = o.order_id)) AS bad_discounts
 FROM orders o;
+
+SELECT '== Money (PKR): realistic whole-rupee prices, fees and order values ==' AS `check`;
+-- Price range of a few reference items across all restaurants that sell them.
+SELECT m.name AS item, COUNT(*) AS restaurants, MIN(m.price) AS min_rs, MAX(m.price) AS max_rs
+FROM menu_items m
+WHERE m.name IN ('Chicken Biryani', 'Raita', 'Cola', 'Classic Beef Burger', 'Double Smash Burger',
+                 'Fries', 'Margherita Pizza', 'Four Cheese Pizza', 'Mutton Karahi')
+GROUP BY m.name ORDER BY MIN(m.price);
+SELECT MIN(min_order) AS min_order_low_rs, MAX(min_order) AS min_order_high_rs FROM restaurants;
+SELECT discount_type, MIN(discount_value) AS low, MAX(discount_value) AS high, COUNT(*) AS promos
+FROM promotions GROUP BY discount_type;
+SELECT ROUND(AVG(subtotal)) AS avg_subtotal_rs, ROUND(AVG(delivery_fee)) AS avg_fee_rs,
+       MIN(delivery_fee) AS min_fee_rs, MAX(delivery_fee) AS max_fee_rs, ROUND(AVG(total)) AS avg_total_rs,
+       SUM(delivery_fee <> ROUND(50 + 15 * distance_km)) AS bad_fees,
+       SUM(subtotal <> ROUND(subtotal) OR discount <> ROUND(discount) OR total <> ROUND(total)) AS non_whole_rupee_orders,
+       MAX(total) AS max_total_rs   -- DECIMAL(10,2) holds up to Rs 99,999,999.99
+FROM orders;

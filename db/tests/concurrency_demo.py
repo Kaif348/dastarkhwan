@@ -54,8 +54,9 @@ def read_cnf(path: Path) -> dict:
 
 
 def connect():
+    # init_command: Pakistan time (UTC+5), the same clock the API sessions use
     return pymysql.connect(**read_cnf(CNF_PATH), database="food_delivery",
-                           charset="utf8mb4", autocommit=True)
+                           charset="utf8mb4", autocommit=True, init_command="SET time_zone = '+05:00'")
 
 
 def run_sql_file(conn, path: Path):

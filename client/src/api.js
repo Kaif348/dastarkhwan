@@ -31,6 +31,32 @@ export const STATUS_COLOR = {
   picked_up: 'primary', delivered: 'success', cancelled: 'error',
 };
 
-export const money = (n) => Number(n || 0).toFixed(2);
+// ---- Pakistani formats -------------------------------------------------------
+// Money is whole Pakistani rupees: 1250 -> "Rs 1,250".
+export const money = (n) => `Rs ${Math.round(Number(n || 0)).toLocaleString('en-PK')}`;
+
+// Short "Rs 12k" / "Rs 1.2M" labels for chart axes (full amounts are in the tooltip).
+export function moneyShort(n) {
+  const v = Number(n || 0);
+  if (v >= 1e6) return `Rs ${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e3) return `Rs ${Math.round(v / 1e3)}k`;
+  return `Rs ${Math.round(v)}`;
+}
+
+// Dates come from the API as 'YYYY-MM-DD HH:MM:SS' in Pakistan time (PKT).
+// Show them day-first, as in Pakistan: '2026-11-24 13:05:00' -> '24 Nov 2026, 13:05'.
+// Plain string slicing, so the viewer's own time zone can never shift them.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function dateOnly(s) {
+  if (!s) return '';
+  const [y, m, d] = String(s).slice(0, 10).split('-');
+  return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`;
+}
+export const dateTime = (s) => (s ? `${dateOnly(s)}, ${String(s).slice(11, 16)}` : '');
+export const dayMonth = (s) => dateOnly(s).split(' ').slice(0, 2).join(' ');   // '24 Nov' (chart axes)
+
+// "Now" in Pakistan time, in the API's format, for comparing with API dates.
+// PKT = UTC + 5 hours all year (Pakistan has no daylight saving).
+export const nowPkt = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
 
 export default api;

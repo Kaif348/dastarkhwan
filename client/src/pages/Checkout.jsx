@@ -86,14 +86,14 @@ export default function Checkout() {
         <Typography sx={{ mt: 2 }}>Payment method</Typography>
         <RadioGroup row value={payment} onChange={(e) => setPayment(e.target.value)}>
           <FormControlLabel value="card" control={<Radio />} label="Card" />
-          <FormControlLabel value="wallet" control={<Radio />} label="Wallet" />
+          <FormControlLabel value="wallet" control={<Radio />} label="Wallet (JazzCash / Easypaisa)" />
           <FormControlLabel value="cash" control={<Radio />} label="Cash on delivery" />
         </RadioGroup>
 
         <Divider sx={{ my: 2 }} />
         <Stack direction="row" justifyContent="space-between"><span>Subtotal</span><span>{money(subtotal)}</span></Stack>
         {promo && <Stack direction="row" justifyContent="space-between"><span>Discount</span><span>−{money(promo.discount)}</span></Stack>}
-        <Typography variant="body2" color="text.secondary">Delivery fee is calculated from the distance when you place the order.</Typography>
+        <Typography variant="body2" color="text.secondary">Delivery fee: Rs 50 + Rs 15 per km, calculated from the distance when you place the order.</Typography>
 
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
         <Button fullWidth size="large" variant="contained" sx={{ mt: 2 }} onClick={placeOrder} disabled={busy || !addressId}>

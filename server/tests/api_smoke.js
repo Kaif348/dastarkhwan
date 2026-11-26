@@ -87,12 +87,15 @@ async function main() {
   await call('recommendations (cart with a main)', 'GET', `/api/recommendations?items=${main.item_id}`,
     { note: (d) => `${d.length} suggestion(s)${d[0] ? ': ' + d[0].name : ''}` });
   await call('recommendations (empty cart) -> []', 'GET', '/api/recommendations?items=', { note: (d) => JSON.stringify(d) });
-  await call('promo WELCOME10 valid', 'POST', '/api/promos/validate', {
-    token: cust, body: { code: 'WELCOME10', restaurant_id: rid, subtotal: 20 }, note: (d) => `discount ${d.discount}` });
+  const welcome = await call('promo WELCOME10 valid', 'POST', '/api/promos/validate', {
+    token: cust, body: { code: 'WELCOME10', restaurant_id: rid, subtotal: 2000 }, note: (d) => `discount Rs ${d.discount}` });
+  check('WELCOME10 on Rs 2,000 = Rs 200 off (10%, whole rupees)', welcome.data?.discount === 200, String(welcome.data?.discount));
+  await call('promo below its Rs minimum -> 400 (SIGNAL)', 'POST', '/api/promos/validate', {
+    token: cust, body: { code: 'WELCOME10', restaurant_id: rid, subtotal: 500 }, expect: 400 });
   await call('promo expired -> 400 (SIGNAL)', 'POST', '/api/promos/validate', {
-    token: cust, body: { code: 'SAVE5', restaurant_id: rid, subtotal: 30 }, expect: 400 });
+    token: cust, body: { code: 'SAVE200', restaurant_id: rid, subtotal: 3000 }, expect: 400 });
   await call('promo unknown -> 400 (SIGNAL)', 'POST', '/api/promos/validate', {
-    token: cust, body: { code: 'NOPE', restaurant_id: rid, subtotal: 30 }, expect: 400 });
+    token: cust, body: { code: 'NOPE', restaurant_id: rid, subtotal: 3000 }, expect: 400 });
 
   console.log('\n=== orders ===');
   const items = [{ item_id: main.item_id, qty: 2 }, { item_id: side.item_id, qty: 1 }];
@@ -107,8 +110,21 @@ async function main() {
     token: cust, body: { restaurant_id: rid, address_id: addressId, items: [{ item_id: foreign.item_id }], payment_method: 'card' }, expect: 400 });
   await call('order as owner -> 403', 'POST', '/api/orders', { token: owner, body: {}, expect: 403 });
   await call('my orders', 'GET', '/api/orders/mine', { token: cust, note: (d) => `${d.length} orders, newest ${d[0].order_id}` });
-  await call('order detail + history', 'GET', `/api/orders/${oid}`, { token: cust,
+  const detail = await call('order detail + history', 'GET', `/api/orders/${oid}`, { token: cust,
     note: (d) => `${d.status}, ${d.items.length} lines, history: ${d.history.map((h) => h.new_status).join('>')}` });
+  const d = detail.data || {};
+  check('delivery fee = Rs 50 + Rs 15/km (whole rupees)', d.delivery_fee === Math.round(50 + 15 * d.distance_km),
+    `Rs ${d.delivery_fee} for ${d.distance_km} km`);
+  check('all order amounts are whole rupees', [d.subtotal, d.discount, d.delivery_fee, d.total].every(Number.isInteger),
+    `sub ${d.subtotal}, disc ${d.discount}, fee ${d.delivery_fee}, total ${d.total}`);
+  // Pakistan time: the pooled sessions run at UTC+5, so placed_at is Karachi wall-clock time.
+  const [clock] = await query('SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS offset_min, @@session.time_zone AS tz');
+  check('MySQL session clock is PKT (UTC+5)', clock.offset_min === 300, `${clock.tz}, offset ${clock.offset_min} min`);
+  // Read both as plain wall-clock times: placed_at vs "UTC now + 5 h" must be within 2 minutes.
+  const pktNowMs = Date.now() + 5 * 3600 * 1000;
+  const placedMs = Date.parse(String(d.placed_at).replace(' ', 'T') + 'Z');
+  check('new order placed_at is Pakistan time', Math.abs(pktNowMs - placedMs) < 2 * 60000,
+    `placed_at ${d.placed_at}, PKT now ${new Date(pktNowMs).toISOString().slice(0, 16).replace('T', ' ')}`);
   await call("someone else's order -> 404", 'GET', `/api/orders/${oid}`, { token: other, expect: 404 });
 
   console.log('\n=== owner ===');
@@ -155,15 +171,16 @@ async function main() {
   console.log('\n=== owner menu CRUD ===');
   await call('list menu items', 'GET', '/api/owner/menu-items', { token: owner, note: (d) => `${d.length} items` });
   const mi = await call('create menu item', 'POST', '/api/owner/menu-items', {
-    token: owner, body: { name: `Smoke Special ${Date.now()}`, category: 'main', price: 9.99 }, expect: 201, note: (d) => `item ${d.item_id}` });
+    token: owner, body: { name: `Smoke Special ${Date.now()}`, category: 'main', price: 450 }, expect: 201, note: (d) => `item ${d.item_id}` });
   created.menuItems.push(mi.data?.item_id);
   await call('update menu item', 'PUT', `/api/owner/menu-items/${mi.data.item_id}`, {
-    token: owner, body: { price: 11.5, is_available: false }, note: (d) => `price ${d.price}, available ${d.is_available}` });
+    token: owner, body: { price: 480, is_available: false }, note: (d) => `price Rs ${d.price}, available ${d.is_available}` });
   const moved = await call('change category (name -> category_id)', 'PUT', `/api/owner/menu-items/${mi.data.item_id}`, {
     token: owner, body: { category: 'side' }, note: (d) => `category ${d.category}` });
   check('category stored via menu_category', moved.data?.category === 'side');
   await call('unknown category -> 400', 'POST', '/api/owner/menu-items', { token: owner, body: { name: 'x', category: 'snack', price: 2 }, expect: 400 });
   await call('invalid price -> 400', 'POST', '/api/owner/menu-items', { token: owner, body: { name: 'x', category: 'main', price: -1 }, expect: 400 });
+  await call('price with paisa (Rs 9.99) -> 400', 'POST', '/api/owner/menu-items', { token: owner, body: { name: 'x', category: 'main', price: 9.99 }, expect: 400 });
   await call("other restaurant's item -> 404", 'PUT', `/api/owner/menu-items/${foreign.item_id}`, { token: owner, body: { price: 1 }, expect: 404 });
   await call('delete menu item', 'DELETE', `/api/owner/menu-items/${mi.data.item_id}`, { token: owner, expect: 204 });
   created.menuItems = [];
@@ -182,11 +199,13 @@ async function main() {
     note: (d) => `${d.daily.length} days, overall MAE model ${d.overall.mae_model}` });
   await call('list promos', 'GET', '/api/admin/promos', { token: admin, note: (d) => `${d.length} promos` });
   const promo = await call('create promo', 'POST', '/api/admin/promos', { token: admin, expect: 201,
-    body: { code: `SMOKE${Date.now() % 100000}`, discount_type: 'percent', discount_value: 15, max_discount: 4, min_order: 10,
+    body: { code: `SMOKE${Date.now() % 100000}`, discount_type: 'percent', discount_value: 15, max_discount: 400, min_order: 1000,
             valid_from: '2026-01-01T00:00', valid_to: '2027-01-01T00:00', usage_limit: 50 },
     note: (d) => `${d.code} id ${d.promo_id}` });
   await call('bad promo (percent > 100) -> 400 (CHECK)', 'POST', '/api/admin/promos', { token: admin, expect: 400,
     body: { code: 'BADPCT', discount_type: 'percent', discount_value: 150, valid_from: '2026-01-01', valid_to: '2027-01-01' } });
+  await call('fractional flat promo (Rs 150.50) -> 400', 'POST', '/api/admin/promos', { token: admin, expect: 400,
+    body: { code: 'BADFLAT', discount_type: 'flat', discount_value: 150.5, valid_from: '2026-01-01', valid_to: '2027-01-01' } });
   await call('update promo', 'PUT', `/api/admin/promos/${promo.data.promo_id}`, { token: admin, body: { is_active: false, discount_value: 20 },
     note: (d) => `value ${d.discount_value}, active ${d.is_active}` });
   await call('delete promo', 'DELETE', `/api/admin/promos/${promo.data.promo_id}`, { token: admin, expect: 204 });

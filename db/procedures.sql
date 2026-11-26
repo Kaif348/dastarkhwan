@@ -105,13 +105,13 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code usage limit reached';
   END IF;
   IF p_subtotal < v_min THEN
-    SET v_msg = CONCAT('Subtotal ', p_subtotal, ' is below the promo minimum of ', v_min);
+    SET v_msg = CONCAT('Subtotal Rs ', FORMAT(p_subtotal, 0), ' is below the promo minimum of Rs ', FORMAT(v_min, 0));
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
   -- 3. discount: percent is capped by max_discount; flat never exceeds the subtotal.
   IF v_type = 'percent' THEN
-    SET p_discount = ROUND(p_subtotal * v_value / 100, 2);
+    SET p_discount = ROUND(p_subtotal * v_value / 100);        -- whole rupees
     IF v_max IS NOT NULL THEN
       SET p_discount = LEAST(p_discount, v_max);
     END IF;
@@ -255,7 +255,7 @@ BEGIN
 
   -- Step 8: restaurant minimum order.
   IF v_subtotal < v_min_order THEN
-    SET v_msg = CONCAT('Subtotal ', v_subtotal, ' is below the restaurant minimum of ', v_min_order);
+    SET v_msg = CONCAT('Subtotal Rs ', FORMAT(v_subtotal, 0), ' is below the restaurant minimum of Rs ', FORMAT(v_min_order, 0));
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
@@ -271,7 +271,7 @@ BEGIN
 
   -- Step 10: delivery distance, fee and ETA (same formulas as the generator).
   SET v_km    = fn_distance_km(v_r_lat, v_r_lng, v_a_lat, v_a_lng);
-  SET v_fee   = ROUND(1.49 + 0.35 * v_km, 2);
+  SET v_fee   = ROUND(50 + 15 * v_km);                         -- Rs 50 + Rs 15 per km, whole rupees
   SET v_total = v_subtotal - v_discount + v_fee;
 
   -- Step 11: write the order. The AFTER INSERT trigger adds the first history row.

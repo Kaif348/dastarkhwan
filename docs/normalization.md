@@ -4,10 +4,12 @@
 
 Imagine recording every order line in one spreadsheet:
 
+_(Amounts in whole Pakistani rupees: Mutton Karahi Rs 2,120, two Garlic Naan at Rs 90, WELCOME10 = 10% of Rs 2,300 = Rs 230.)_
+
 | order_id | placed_at | customer_name | customer_email | customer_phone | address | restaurant_name | restaurant_area | cuisines | opens_at | item_name | item_category | item_price | qty | rider_name | promo_code | discount | status | rating |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 501 | 2026-11-20 19:04 | Rabia Akhtar | rabia@… | 0321-… | House 12, Street 4, Blue Area | Hussain's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Mutton Karahi | Mains | 12.65 | 2 | Waleed Aslam | WELCOME10 | 2.86 | delivered | 5 |
-| 501 | 2026-11-20 19:04 | Rabia Akhtar | rabia@… | 0321-… | House 12, Street 4, Blue Area | Hussain's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Garlic Naan | Sides | 1.65 | 2 | Waleed Aslam | WELCOME10 | 2.86 | delivered | 5 |
+| 501 | 2026-11-20 19:04 | Mehwish Gillani | mehwish@… | 0300-0000090 | House 716, Street 26, G-11/2 | Iqbal's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Mutton Karahi | Mains | 2120 | 1 | Imran Mirza | WELCOME10 | 230 | delivered | 5 |
+| 501 | 2026-11-20 19:04 | Mehwish Gillani | mehwish@… | 0300-0000090 | House 716, Street 26, G-11/2 | Iqbal's Tandoor | Blue Area | South Asian, BBQ | 00:00 | Garlic Naan | Sides | 90 | 2 | Imran Mirza | WELCOME10 | 230 | delivered | 5 |
 
 This works, but it has three kinds of **anomalies**:
 - **Update anomaly:** a customer changes their phone number, and it must be changed on
@@ -75,7 +77,7 @@ item_association (ML rules).
 
 | Column | Looks redundant because… | Why it is intentional |
 |---|---|---|
-| `order_items.unit_price` | the price is also in `menu_items.price` | **Historical snapshot.** `menu_items.price` is today's price. `unit_price` is the price *at the moment of the order*. If the owner raises the Mutton Karahi to 13.50, last month's bill must still say 12.65. They are **two different facts**, so this isn't duplication. |
+| `order_items.unit_price` | the price is also in `menu_items.price` | **Historical snapshot.** `menu_items.price` is today's price. `unit_price` is the price *at the moment of the order*. If the owner raises the Mutton Karahi to Rs 2,300, last month's bill must still say Rs 2,120. They are **two different facts**, so this isn't duplication. |
 | `orders.subtotal / discount / delivery_fee / total` | could be recomputed from `order_items` | Same reason: the amount actually charged is a legal and financial record. It must not change if a promo or fee formula changes later. Integrity check: `realism_checks.sql` verifies `total = subtotal − discount + fee` and `subtotal = Σ qty × unit_price` (0 bad rows). |
 | `orders.distance_km`, `estimated_minutes` | derivable from coordinates | Snapshot of what was calculated and promised at order time. Addresses can be edited later. |
 | `restaurants.rating_avg / rating_count` | derivable from `reviews` | **Performance cache.** It is shown on every restaurant listing, and computing `AVG()` over thousands of reviews per request is wasteful. It's kept exact by the review triggers, which recompute the average on insert, update and delete, so it can't drift. |

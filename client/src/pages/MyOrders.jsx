@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Chip, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import api, { errorText, money, STATUS_COLOR, STATUS_LABEL } from '../api';
+import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../api';
 
 export default function MyOrders() {
   const [rows, setRows] = useState(null);
@@ -27,7 +27,7 @@ export default function MyOrders() {
             {rows.map((o) => (
               <TableRow key={o.order_id} hover>
                 <TableCell>{o.order_id}</TableCell>
-                <TableCell>{o.placed_at.slice(0, 16)}</TableCell>
+                <TableCell>{dateTime(o.placed_at)}</TableCell>
                 <TableCell>{o.restaurant_name}</TableCell>
                 <TableCell><Chip size="small" label={STATUS_LABEL[o.status]} color={STATUS_COLOR[o.status]} /></TableCell>
                 <TableCell align="right">{money(o.total)}</TableCell>

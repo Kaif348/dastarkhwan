@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Card, CardContent, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import api, { errorText, money } from '../../api';
+import api, { dateOnly, dayMonth, errorText, money, moneyShort } from '../../api';
 
 function Kpi({ label, value, hint }) {
   return (
@@ -47,7 +47,8 @@ export default function AdminDashboard() {
 
   if (error) return <Alert severity="error">{error}</Alert>;
   if (!kpi) return <Typography>Loading…</Typography>;
-  const short = (d) => d.slice(5);       // '2026-11-24' -> '11-24'
+  const short = dayMonth;                  // '2026-11-24' -> '24 Nov'
+  const rsTip = (v) => money(v);            // tooltip: 'Rs 1,234,567'
 
   return (
     <Stack spacing={3}>
@@ -60,20 +61,20 @@ export default function AdminDashboard() {
 
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
         <Kpi label="Revenue (delivered)" value={money(kpi.revenue)} hint="all time" />
-        <Kpi label="Orders" value={kpi.order_count.toLocaleString()} hint={`${kpi.delivered_orders.toLocaleString()} delivered`} />
+        <Kpi label="Orders" value={kpi.order_count.toLocaleString('en-PK')} hint={`${kpi.delivered_orders.toLocaleString('en-PK')} delivered`} />
         <Kpi label="Avg order value" value={money(kpi.avg_order_value)} />
         <Kpi label="Cancellation rate" value={`${kpi.cancellation_rate_pct}%`} />
         <Kpi label="Avg delivery time" value={`${kpi.avg_delivery_minutes} min`} />
-        <Kpi label="Active restaurants" value={kpi.active_restaurants} hint={`${kpi.ordering_customers.toLocaleString()} customers`} />
+        <Kpi label="Active restaurants" value={kpi.active_restaurants} hint={`${kpi.ordering_customers.toLocaleString('en-PK')} customers`} />
       </Box>
 
       <ChartBox title={`Revenue per day (last ${days} days)`}>
         <LineChart data={daily}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="sales_date" tickFormatter={short} />
-          <YAxis />
-          <Tooltip />
-          <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#e65100" dot={false} strokeWidth={2} />
+          <YAxis tickFormatter={moneyShort} width={70} />
+          <Tooltip formatter={rsTip} labelFormatter={dateOnly} />
+          <Line type="monotone" dataKey="revenue" name="Revenue (Rs)" stroke="#e65100" dot={false} strokeWidth={2} />
         </LineChart>
       </ChartBox>
 
@@ -92,7 +93,7 @@ export default function AdminDashboard() {
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="sales_date" tickFormatter={short} />
             <YAxis />
-            <Tooltip />
+            <Tooltip labelFormatter={dateOnly} />
             <Line type="monotone" dataKey="cancel_rate_pct" name="Cancelled %" stroke="#c62828" dot={false} />
           </LineChart>
         </ChartBox>
@@ -103,7 +104,7 @@ export default function AdminDashboard() {
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="sales_date" tickFormatter={short} />
           <YAxis />
-          <Tooltip />
+          <Tooltip labelFormatter={dateOnly} />
           <Legend />
           <Line type="monotone" dataKey="avg_actual" name="Actual" stroke="#212121" dot={false} strokeWidth={2} />
           <Line type="monotone" dataKey="avg_model" name="ML model" stroke="#e65100" dot={false} connectNulls />
@@ -112,12 +113,12 @@ export default function AdminDashboard() {
       </ChartBox>
 
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '3fr 2fr' } }}>
-        <ChartBox title="Top restaurants by revenue" height={300}>
+        <ChartBox title="Top restaurants by revenue (Rs)" height={300}>
           <BarChart data={top} layout="vertical" margin={{ left: 40 }}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis type="number" />
+            <XAxis type="number" tickFormatter={moneyShort} />
             <YAxis type="category" dataKey="name" width={150} />
-            <Tooltip />
+            <Tooltip formatter={rsTip} />
             <Bar dataKey="revenue" name="Revenue" fill="#e65100" isAnimationActive={false} />
           </BarChart>
         </ChartBox>
@@ -130,7 +131,7 @@ export default function AdminDashboard() {
                 <TableRow key={i.item_id}>
                   <TableCell>{i.sales_rank}</TableCell>
                   <TableCell>{i.item_name}<br /><small>{i.restaurant_name}</small></TableCell>
-                  <TableCell align="right">{i.units_sold.toLocaleString()}</TableCell>
+                  <TableCell align="right">{i.units_sold.toLocaleString('en-PK')}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

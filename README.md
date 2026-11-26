@@ -14,11 +14,18 @@ A complete food-delivery system built around a **MySQL 8 database**:
 > are included.
 > - **Names** are random combinations of common Pakistani first names and surnames
 >   (`data/pakistani_names.py`), so no combination stands for a real person.
-> - **Phone numbers** are random Pakistani mobile numbers in the format `03XX-XXXXXXX`,
->   with real network prefixes (Jazz, Zong, Ufone, Telenor). They are well-formed but random.
->   Pakistan has no reserved "fictional" range like the US 555 numbers, so a generated
->   number can coincide with a real one. They are never dialled or messaged.
-> - **Emails** use `@example.com`. Street lines are invented (Faker).
+> - **Phone numbers** all come from one clearly fake block, `0300-0000000` … `0300-0000099`
+>   (`pk.fake_mobile`). Pakistan has no reserved "fictional" range like the US 555 numbers,
+>   so random `03XX` numbers could belong to real people. A run of zeros avoids that, and it
+>   still passes the `03XX-XXXXXXX` format CHECK.
+> - **Emails** use `@example.com`. **Street lines** are invented in the local style of each
+>   area: "House 12, Street 4, G-9/2", "Office 7, Plaza 15, Jinnah Avenue, Blue Area",
+>   "House 45, Bank Road, Saddar, Rawalpindi".
+> - **Money is Pakistani rupees (PKR), whole rupees only**, at Islamabad delivery-app price
+>   levels (e.g. Chicken Biryani ≈ Rs 480–610, Mutton Karahi ≈ Rs 1,890–2,420). Delivery fee
+>   is Rs 50 + Rs 15/km. The UI shows amounts as "Rs 1,250".
+> - **Times are Pakistan Standard Time** (Asia/Karachi, UTC+5). The API sets every MySQL
+>   session to `+05:00`.
 > - The **8 delivery areas are real localities** (F-7, F-10, G-9, G-11, I-8, E-11, Blue
 >   Area in Islamabad, and Saddar in Rawalpindi) with approximate real centres
 >   (`data/areas.json`). Every restaurant, address and rider is a random point near its
@@ -76,7 +83,7 @@ The ML service is optional. If it's down, the API's delivery estimate falls back
 | Email | Role | Linked to |
 |-------|------|-----------|
 | `customer@demo.test` | customer | the customer with the most delivered orders |
-| `owner@demo.test` | owner | the most popular 24-hour restaurant (Hussain's Tandoor, Blue Area) |
+| `owner@demo.test` | owner | the most popular 24-hour restaurant (Iqbal's Tandoor, Blue Area) |
 | `rider@demo.test` | rider | a rider placed at that restaurant, so they get its jobs first |
 | `admin@demo.test` | admin | — |
 
@@ -87,12 +94,12 @@ The login page has one-click buttons that fill these in.
 | Command | What it checks | Last result |
 |---------|----------------|-------------|
 | `python rebuild_all.py --test` | everything below, in order | all OK |
-| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order: success (+ promo_redemption row), closed restaurant, foreign item, unavailable item, expired promo, usage limit, below minimum, non-customer refused, atomicity | 19/19 |
-| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_triggers.sql` | state machine, history, delivered_at/actual_minutes, rider release, payments, review guard, rating cache, old status word rejected, phone format CHECK | 49/49 |
+| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_place_order.sql` | place_order: success (+ promo_redemption row), closed restaurant, foreign item, unavailable item, expired promo, usage limit, below minimum, non-customer refused, atomicity, fee = Rs 50 + Rs 15/km in whole rupees | 20/20 |
+| `mysql --defaults-extra-file=db/local.cnf -t food_delivery < db/tests/test_triggers.sql` | state machine, history, delivered_at/actual_minutes, rider release, payments, review guard, rating cache, old status word rejected, phone format CHECK, whole-rupee CHECKs | 51/51 |
 | `python data/check_areas.py` | every restaurant/address/rider inside the Islamabad–Rawalpindi box and within 3.5 km of its area centre | PASS |
 | `python db/tests/test_roles.py` | allowed + denied queries for each of the 4 roles | 16/16 |
 | `python db/tests/concurrency_demo.py` | **two-session `assign_rider` concurrency demo** (SKIP LOCKED + order row lock) | 2/2 PASS |
-| `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400, secondary-cuisine filter, category lookup, Pakistani phone validation | 96/96 |
+| `cd server && npm run test:smoke` | every API endpoint, incl. 401/403/404/409 and SIGNAL → 400, unknown area / out-of-area coordinates → 400, secondary-cuisine filter, category lookup, Pakistani phone validation, whole-rupee prices/promos, fee formula, PKT session clock | 104/104 |
 | `cd server && npm run test:e2e` | customer orders → owner accepts (rider assigned) → preparing → ready → picked up → delivered → review | 26/26 |
 | `mysql --defaults-extra-file=db/local.cnf -t food_delivery < data/realism_checks.sql` | the 8 realism rules + money integrity | see `docs/realism_checks_output.txt` |
 | `python client/tests/render_check.py` | headless-Chrome render of 13 pages/roles (needs API + `npm run preview`) | 13/13 |
@@ -106,7 +113,8 @@ The concurrency test can also be done by hand in two terminals:
 - [docs/performance.md](docs/performance.md): EXPLAIN ANALYZE and timings before and after indexes
 - [docs/normalization.md](docs/normalization.md): 1NF → 3NF, and why `unit_price` is an intentional snapshot
 - [docs/er_diagram.md](docs/er_diagram.md): Mermaid ER diagram
-- [docs/ml_results.md](docs/ml_results.md): ETA model results (GradientBoosting MAE 4.46 min vs formula 7.16)
+- [docs/final_audit.md](docs/final_audit.md): every brief requirement as DONE / CHANGED / MISSING (0 missing)
+- [docs/ml_results.md](docs/ml_results.md): ETA model results (GradientBoosting MAE 4.42 min vs formula 7.14)
 - [docs/DECISIONS.md](docs/DECISIONS.md): every judgement call; [docs/PROGRESS.md](docs/PROGRESS.md): status and known issues
 
 ## Role assignment on a fresh install

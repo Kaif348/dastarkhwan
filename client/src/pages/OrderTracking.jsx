@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, Divider, Paper, Rating, Stack, TextField, Typography } from '@mui/material';
 import { useParams } from 'react-router-dom';
-import api, { errorText, money, STATUS_COLOR, STATUS_LABEL } from '../api';
+import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../api';
 import { useAuth } from '../auth';
 import StatusTimeline from '../components/StatusTimeline';
 
@@ -58,7 +58,7 @@ export default function OrderTracking() {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ mt: 3 }}>
           <span><b>Restaurant:</b> {o.restaurant_name}</span>
           <span><b>Rider:</b> {o.rider_name || 'not assigned yet'}</span>
-          <span><b>Placed:</b> {o.placed_at.slice(11, 16)}</span>
+          <span><b>Placed:</b> {dateTime(o.placed_at)}</span>
           {o.status === 'delivered'
             ? <span><b>Took:</b> {o.actual_minutes} min (predicted {eta})</span>
             : <span><b>Expected:</b> ~{eta} min</span>}

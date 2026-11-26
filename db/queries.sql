@@ -34,8 +34,8 @@ HAVING COUNT(*) >= 1000 AND AVG(v.rating) < 4.0
  ORDER BY avg_rating;
 
 SELECT 'Q3: scalar subquery - restaurants whose average order value beats the platform average' AS q;
-SELECT r.name, ROUND(AVG(o.total), 2) AS aov,
-       (SELECT ROUND(AVG(total), 2) FROM orders WHERE status = 'delivered') AS platform_aov
+SELECT r.name, ROUND(AVG(o.total)) AS aov,
+       (SELECT ROUND(AVG(total)) FROM orders WHERE status = 'delivered') AS platform_aov
   FROM restaurants r JOIN orders o ON o.restaurant_id = r.restaurant_id AND o.status = 'delivered'
  GROUP BY r.restaurant_id, r.name
 HAVING AVG(o.total) > (SELECT AVG(total) FROM orders WHERE status = 'delivered')
@@ -83,7 +83,7 @@ SELECT sales_date, revenue,
 SELECT 'Q8: window function - top 3 restaurants per area by revenue' AS q;
 WITH ranked AS (
   SELECT r.area, r.name,
-         ROUND(SUM(o.total), 2) AS revenue,
+         ROUND(SUM(o.total)) AS revenue,
          ROW_NUMBER() OVER (PARTITION BY r.area ORDER BY SUM(o.total) DESC) AS rn
     FROM restaurants r JOIN orders o ON o.restaurant_id = r.restaurant_id AND o.status = 'delivered'
    GROUP BY r.area, r.restaurant_id, r.name
@@ -114,8 +114,8 @@ WITH spend AS (
   SELECT customer_id, total_spent, orders, NTILE(4) OVER (ORDER BY total_spent DESC) AS quartile
     FROM spend
 )
-SELECT quartile, COUNT(*) AS customers, ROUND(MIN(total_spent), 2) AS min_spent,
-       ROUND(AVG(orders), 1) AS avg_orders, ROUND(SUM(total_spent), 2) AS revenue
+SELECT quartile, COUNT(*) AS customers, ROUND(MIN(total_spent)) AS min_spent,
+       ROUND(AVG(orders), 1) AS avg_orders, ROUND(SUM(total_spent)) AS revenue
   FROM quartiles GROUP BY quartile ORDER BY quartile;
 
 SELECT 'Q12: self-join - items most often in the same order as "Chicken Biryani" (any restaurant)' AS q;

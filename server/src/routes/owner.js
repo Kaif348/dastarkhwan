@@ -75,7 +75,10 @@ async function categoryId(name) {
 
 function validateItem(b, partial = false) {
   if (!partial) requireFields(b, ['name', 'category', 'price']);
-  if (b.price !== undefined && !(Number(b.price) > 0)) throw new HttpError(400, 'price must be > 0');
+  // Prices are whole Pakistani rupees (the schema CHECK enforces it too).
+  if (b.price !== undefined && !(Number.isInteger(Number(b.price)) && Number(b.price) > 0)) {
+    throw new HttpError(400, 'price must be a whole number of rupees > 0 (e.g. 450)');
+  }
 }
 
 const ITEM_SELECT = `SELECT m.item_id, m.name, mc.name AS category, m.price, m.is_available

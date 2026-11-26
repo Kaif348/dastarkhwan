@@ -12,6 +12,8 @@
 -- Re-runnable: removes any previous concurrency fixtures first.
 -- =============================================================================
 USE food_delivery;
+-- Pakistan time (PKT = UTC+5, no daylight saving), the same clock the API sessions use.
+SET time_zone = '+05:00';
 
 SOURCE db/tests/concurrency_cleanup.sql
 
@@ -23,7 +25,7 @@ SET @a = LAST_INSERT_ID();
 INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
 VALUES ('TST Concurrency Kitchen', 'Test Area', 32.005000, 74.805000, '00:00', '00:00', 0.00);
 SET @r = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TST Meal', 1, 10.00);
+INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TST Meal', 1, 650.00);
 SET @cart = JSON_ARRAY(JSON_OBJECT('item_id', LAST_INSERT_ID()));
 
 INSERT INTO riders (full_name, phone, vehicle, status, lat, lng) VALUES

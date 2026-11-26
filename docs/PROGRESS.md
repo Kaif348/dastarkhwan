@@ -5,15 +5,16 @@ _Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.m
 ## Done (all slices A–H)
 | Slice | Result | Evidence |
 |---|---|---|
-| S0–S3 | schema, seeded data, procedures, triggers | place_order **19/19**, triggers **49/49** |
+| S0–S3 | schema, seeded data, procedures, triggers | place_order **20/20**, triggers **51/51** |
 | A | two-session concurrency demo | **2/2 PASS**: [concurrency_demo_output.txt](concurrency_demo_output.txt) |
-| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **96/96**: [api_smoke_output.txt](api_smoke_output.txt) |
+| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **104/104**: [api_smoke_output.txt](api_smoke_output.txt) |
 | C (S5) | React customer flow | `npm run build` OK |
 | D (S6) | owner + rider pages; **E2E checkpoint** | E2E **26/26 PASS**: [e2e_output.txt](e2e_output.txt); render check **13/13**: [ui_render_check.txt](ui_render_check.txt) |
 | E (S7) | 8 views, 4 roles, 12 demo queries, admin API + Recharts dashboard + promos | roles **16/16**: [roles_test_output.txt](roles_test_output.txt); [queries_output.txt](queries_output.txt) |
-| F (S8) | apriori "people also ordered" | **5,854 rules**: [fbt_output.txt](fbt_output.txt) |
-| G (S9) | ETA model + FastAPI | GBR **MAE 4.46 min** vs formula 7.16: [ml_results.md](ml_results.md) |
-| H (S10) | performance, normalization, ER, viva notes, README | Q4 **>100× faster** with indexes (~168× last run): [performance.md](performance.md) |
+| F (S8) | apriori "people also ordered" | **5,879 rules**: [fbt_output.txt](fbt_output.txt) |
+| G (S9) | ETA model + FastAPI | GBR **MAE 4.42 min** vs formula 7.14: [ml_results.md](ml_results.md) |
+| H (S10) | performance, normalization, ER, viva notes, README | Q4 **>100× faster** with indexes (~134× last run): [performance.md](performance.md) |
+| fix (D32) | PKR whole rupees everywhere (prices, min orders, promos, fee Rs 50 + Rs 15/km) + "Rs 1,250" UI; fake phones `0300-00000xx`; local street lines; Asia/Karachi clock (MySQL sessions `+05:00`) | all suites pass; [final_audit.md](final_audit.md) |
 | fix (D31) | Pakistani names + `03XX-XXXXXXX` mobiles (same seed; orders unchanged); phone CHECK + register validation | all suites pass |
 | fix (D30) | 16 tables: `users` (customers merged in), `cuisine` + `restaurant_cuisine` (M:N), `menu_category`, `promo_redemption`; ER diagram regenerated | rebuilt; all suites pass; ER = live schema (16/16 tables, 21/21 FKs) |
 | fix (D29) | 8 real areas (Islamabad sectors + Saddar, Rawalpindi), regenerated with seed 42 | geography check **PASS**: [check_areas_output.txt](check_areas_output.txt); all suites pass |
@@ -37,6 +38,7 @@ passed 13/13, and the menu page showed "Delivery ~24 min (ML model)".
 2. `SHOW GRANTS FOR <role>` is not available to `fooddb_app` (needs `mysql.user`). The role test prints each test user's own grants instead (D17).
 3. Re-running `data/generate_data.py` empties `users` and `item_association`. Run `rebuild_all.py`, or afterwards `npm run seed` (server/) + `python ml/fbt.py` + `python ml/train_eta.py` (D23).
 4. Each E2E run leaves one real, completed order (0-minute delivery, because it is instant). Such orders are excluded from ML training (D26).
+5. The MySQL **server's** default time zone is still UTC (changing it needs an admin: `SET PERSIST time_zone = '+05:00'`). Every connection this project opens (API pool, SQL tests, concurrency demo) sets `'+05:00'` = Asia/Karachi itself (D32). A plain `mysql` prompt opened by hand shows UTC `NOW()` unless you run `SET time_zone = '+05:00';` first.
 
 ## How to run (summary)
 ```
@@ -53,9 +55,9 @@ cd client && npm run dev                                           # terminal 3:
 ### 1. Check the database (10 s)
 ```
 Get-Service MySQL84                                   # Status should be "Running"
-cmd /c "mysql --defaults-extra-file=db\local.cnf food_delivery -e ""SELECT COUNT(*) AS orders FROM orders; SELECT COUNT(*) AS rules FROM item_association; SELECT email, role FROM users WHERE password_hash IS NOT NULL;"""
+cmd /c "mysql --defaults-extra-file=db\local.cnf food_delivery -e ""SELECT COUNT(*) AS orders FROM orders; SELECT COUNT(*) AS rules FROM item_association; SELECT email, role FROM users WHERE password_hash IS NOT NULL; SELECT MIN(price), MAX(price) FROM menu_items;"""
 ```
-Expect about 100,000 orders, 5,854 rules and 4 demo logins (users with a password). If anything is missing: `python rebuild_all.py`.
+Expect about 100,000 orders, 5,879 rules, 4 demo logins (users with a password) and menu prices from Rs 40 to about Rs 3,300. If anything is missing: `python rebuild_all.py`.
 
 ### 2. Start everything (three PowerShell terminals)
 ```
@@ -74,24 +76,31 @@ npm run dev
 Open **http://localhost:5173**. (`ml/models/eta_model.joblib` exists now. If it's ever missing, run `python ml/train_eta.py`.)
 
 ### 3. Demo logins (password `Demo@123`; the login page has one-click buttons)
-`customer@demo.test` · `owner@demo.test` · `rider@demo.test` · `admin@demo.test`
+| Login | Role | Who |
+|---|---|---|
+| `customer@demo.test` | customer | Mehwish Gillani (the customer with the most orders), home address House 716, Street 26, G-11/2 |
+| `owner@demo.test` | owner | Iqbal's Tandoor (restaurant 22, Blue Area, open 24 h) |
+| `rider@demo.test` | rider | Imran Mirza (rider 1, placed at that restaurant) |
+| `admin@demo.test` | admin | Administrator |
+
+All money on screen is Pakistani rupees ("Rs 1,250"), and all times are Pakistan time.
 
 ### 4. Five-minute demo script
 Use two browser windows: a normal one and a private one, so you can be logged in as two roles at once.
 
 | Time | Who | Do | Say (what it proves) |
 |---|---|---|---|
-| 0:00 | guest | Restaurants page: filter Area (**Blue Area**, F-7, … Saddar) + Cuisine, search "Hussain" | Parameterized filters, fixed list of 8 real areas, `fn_is_open` computed live |
-| 0:30 | customer | Open **Hussain's Tandoor** (Blue Area). Add Mutton Karahi. The **"People also ordered"** box suggests Garlic Naan (≈64%) | Apriori rules from 94k baskets (`item_association`) |
-| 1:00 | customer | Note "Delivery ~N min (**ML model**)". Stop terminal 1 and refresh: it now says "estimate". Restart terminal 1 | FastAPI model with a safe fallback (MAE 4.4 vs 8.0 min) |
-| 1:30 | customer | Checkout: promo `SAVE5` → "Promo code has expired". `WELCOME10` → −10%. Pay with cash, Place order | `check_promo` / `place_order` SIGNAL messages reach the UI unchanged |
+| 0:00 | guest | Restaurants page: filter Area (**Blue Area**, F-7, … Saddar) + Cuisine, search "Iqbal" | Parameterized filters, fixed list of 8 real areas, `fn_is_open` computed live |
+| 0:30 | customer | Open **Iqbal's Tandoor** (Blue Area, minimum order Rs 500). Add Mutton Karahi (Rs 2,120). The **"People also ordered"** box suggests Garlic Naan (≈62%) | Apriori rules from 94k baskets (`item_association`) |
+| 1:00 | customer | Note "Delivery ~N min (**ML model**)". Stop terminal 1 and refresh: it now says "estimate". Restart terminal 1 | FastAPI model with a safe fallback (MAE 4.4 vs 7.1 min) |
+| 1:30 | customer | Checkout: promo `SAVE200` → "Promo code has expired". `WELCOME10` → −10% (max Rs 300). Fee shown on the order = Rs 50 + Rs 15/km. Pay with cash, Place order | `check_promo` / `place_order` SIGNAL messages reach the UI unchanged |
 | 2:00 | owner (private window) | Orders page: the new order appears (5 s polling). Click **Accept** → "Rider … assigned" | `assign_rider` (row locks + SKIP LOCKED) |
 | 2:30 | customer | Tracking page: the timeline moves to Accepted, rider name shown | `order_status_history` written by trigger |
 | 2:45 | owner | **Preparing**, then **Ready** | trigger state machine (only legal next steps are offered) |
 | 3:00 | rider (log the owner out, log in as rider) | **Picked up**, then **Delivered** | trigger sets `delivered_at` and `actual_minutes`, frees the rider, cash → paid |
 | 3:30 | customer | Timeline complete. Leave a 5★ review | review triggers recompute `rating_avg` |
 | 4:00 | admin | Dashboard: KPI cards, revenue/day, orders/hour (lunch and dinner peaks), predicted vs actual, top restaurants. Promos: deactivate one | 8 views, window functions (RANK per area) |
-| 4:30 | terminal | `python db/tests/concurrency_demo.py` (35 s); meanwhile show `docs/performance.md` (Q4 44.9 ms → 0.27 ms) | concurrency and indexing evidence |
+| 4:30 | terminal | `python db/tests/concurrency_demo.py` (35 s); meanwhile show `docs/performance.md` (Q4 31.1 ms → 0.23 ms) | concurrency and indexing evidence |
 
 Backup if something misbehaves: `python rebuild_all.py --test` reproduces everything and
 prints a pass/fail summary.

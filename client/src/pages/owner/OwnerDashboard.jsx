@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Chip, FormControlLabel, Paper, Snackbar, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import api, { errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
+import api, { dateTime, errorText, money, STATUS_COLOR, STATUS_LABEL } from '../../api';
 
 // Which buttons each status offers: [label, status sent to the API, colour]
 const ACTIONS = {
@@ -58,7 +58,7 @@ export default function OwnerDashboard() {
             {rows.map((o) => (
               <TableRow key={o.order_id} hover>
                 <TableCell><Link to={`/orders/${o.order_id}`}>{o.order_id}</Link></TableCell>
-                <TableCell>{o.placed_at.slice(5, 16)}</TableCell>
+                <TableCell>{dateTime(o.placed_at)}</TableCell>
                 <TableCell>{o.customer_name}<br /><small>{o.address_area}</small></TableCell>
                 <TableCell sx={{ maxWidth: 260 }}>{o.items_summary}</TableCell>
                 <TableCell align="right">{money(o.total)}</TableCell>

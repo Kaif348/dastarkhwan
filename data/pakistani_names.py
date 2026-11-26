@@ -1,5 +1,6 @@
 """
-Pakistani names and mobile numbers for the synthetic data (used by generate_data.py).
+Pakistani names, fake mobile numbers and street lines for the synthetic data
+(used by generate_data.py).
 
 Why not Faker? Faker's en_PK locale has only male first names, many of them rare
 ("Jahdari", "Lajlaj"), and some that are not Pakistani at all ("Daniel"). It has no
@@ -35,12 +36,11 @@ SURNAMES = [
     "Rehman", "Aslam", "Anwar", "Saleem", "Nawaz", "Mughal",
 ]
 
-# Real Pakistani mobile network prefixes (03XX): Jazz 030x/032x, Zong 031x,
-# Ufone 033x, Telenor 034x. Numbers are random, so they are fake but well-formed.
-MOBILE_PREFIXES = (
-    [f"030{d}" for d in range(10)] + [f"031{d}" for d in range(9)]
-    + [f"032{d}" for d in range(5)] + [f"033{d}" for d in range(7)] + [f"034{d}" for d in range(9)]
-)
+# Phone numbers: every generated person gets a number from ONE clearly fake block,
+# 0300-0000000 .. 0300-0000099. Pakistan has no reserved "fictional" range (like the
+# US 555 numbers), so random 03XX numbers could belong to real people. A block of
+# zeros is obviously not a real subscriber, and it still passes the 03XX-XXXXXXX CHECK.
+FAKE_MOBILE_PREFIX = "0300-00000"
 
 # The format stored in the database; schema.sql enforces it with a CHECK.
 MOBILE_PATTERN = r"^03[0-9]{2}-[0-9]{7}$"
@@ -58,6 +58,22 @@ def surname(rng):
     return rng.choice(SURNAMES)
 
 
-def mobile(rng):
-    """A Pakistani mobile number in the stored format 03XX-XXXXXXX, e.g. 0321-4567890."""
-    return f"{rng.choice(MOBILE_PREFIXES)}-{rng.randint(0, 9_999_999):07d}"
+def fake_mobile(n):
+    """Fake but well-formed mobile number for person number n: 0300-00000xx.
+    Deterministic (no random numbers), so it never shifts the name stream."""
+    return f"{FAKE_MOBILE_PREFIX}{n % 100:02d}"
+
+
+# Street lines in the local style of each area. Islamabad sectors are split into
+# four sub-sectors (G-9/1 .. G-9/4) with numbered streets and houses; Blue Area is
+# the office strip along Jinnah Avenue; Saddar (Rawalpindi) uses named roads.
+SADDAR_ROADS = ["Bank Road", "Haider Road", "Kashmir Road", "Adamjee Road", "Murree Road", "Hospital Road"]
+
+
+def street_line(rng, area):
+    """e.g. 'House 12, Street 4, G-9/2', 'Office 7, Plaza 15, Jinnah Avenue, Blue Area'."""
+    if area == "Blue Area":
+        return f"Office {rng.randint(1, 40)}, Plaza {rng.randint(1, 60)}, Jinnah Avenue, Blue Area"
+    if area == "Saddar (Rawalpindi)":
+        return f"House {rng.randint(1, 300)}, {rng.choice(SADDAR_ROADS)}, Saddar, Rawalpindi"
+    return f"House {rng.randint(1, 999)}, Street {rng.randint(1, 60)}, {area}/{rng.randint(1, 4)}"

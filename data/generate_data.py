@@ -20,6 +20,9 @@ Realism rules built in (each one is checked by data/realism_checks.sql):
   R7 distance        : delivery time grows with distance (+ peak-hour kitchen load)
   R8 ratings         : late deliveries get lower ratings
 
+Money: whole Pakistani rupees (PKR), e.g. Chicken Biryani ~Rs 530, delivery fee
+Rs 50 + Rs 15/km. Phones: fake block 0300-00000xx. Street lines: local style per area.
+
 Geography: 8 real areas (F-7, F-10, G-9, G-11, I-8, E-11, Blue Area, Saddar (Rawalpindi))
 from data/areas.json. Restaurants, addresses and riders are placed near their area's
 centre and clamped to lat 33.55-33.75, lng 72.95-73.15 (checked by data/check_areas.py).
@@ -35,9 +38,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pymysql
-from faker import Faker
-
-import pakistani_names as pk   # data/pakistani_names.py: names + 03XX mobiles
+import pakistani_names as pk   # data/pakistani_names.py: names, fake mobiles, street lines
 
 SEED = 42
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,75 +79,77 @@ HOUR_WEIGHTS = [0.6, 0.3, 0.15, 0.1, 0.1, 0.15, 0.4, 0.9, 1.5, 1.4, 1.3, 2.5,
 PEAK_HOURS = {12, 13, 19, 20, 21}
 
 # Menu templates. Each main names its usual side and drink (R6).
-# (name, price, usual_side, usual_drink)
+# (name, base price in whole Pakistani rupees, usual_side, usual_drink).
+# Each restaurant varies the base price by -10%..+15%, rounded to Rs 10, so e.g.
+# Chicken Biryani costs Rs 480-610, a soft drink Rs 110-140, Mutton Karahi Rs 1,890-2,420.
 CUISINES = {
     "Burgers": {
         "weight": 0.22, "suffixes": ["Burger Co.", "Smash House", "Grill & Buns"],
-        "main": [("Classic Beef Burger", 7.50, "Fries", "Cola"),
-                 ("Cheeseburger", 8.00, "Fries", "Cola"),
-                 ("Crispy Chicken Burger", 7.25, "Fries", "Lemonade"),
-                 ("Double Smash Burger", 10.50, "Onion Rings", "Chocolate Milkshake"),
-                 ("Veggie Burger", 6.75, "Sweet Potato Fries", "Lemonade")],
-        "side": [("Fries", 2.50), ("Onion Rings", 3.25), ("Sweet Potato Fries", 3.50), ("Coleslaw", 2.00)],
-        "drink": [("Cola", 1.80), ("Lemonade", 2.20), ("Chocolate Milkshake", 4.20)],
-        "dessert": [("Brownie", 3.50)],
+        "main": [("Classic Beef Burger", 650, "Fries", "Cola"),
+                 ("Cheeseburger", 700, "Fries", "Cola"),
+                 ("Crispy Chicken Burger", 600, "Fries", "Lemonade"),
+                 ("Double Smash Burger", 780, "Onion Rings", "Chocolate Milkshake"),
+                 ("Veggie Burger", 560, "Sweet Potato Fries", "Lemonade")],
+        "side": [("Fries", 290), ("Onion Rings", 320), ("Sweet Potato Fries", 340), ("Coleslaw", 150)],
+        "drink": [("Cola", 120), ("Lemonade", 180), ("Chocolate Milkshake", 450)],
+        "dessert": [("Brownie", 350)],
     },
     "Pizza": {
         "weight": 0.20, "suffixes": ["Pizzeria", "Pizza Kitchen", "Slice House"],
-        "main": [("Margherita Pizza", 9.00, "Garlic Bread", "Cola"),
-                 ("Pepperoni Pizza", 11.00, "Garlic Bread", "Cola"),
-                 ("BBQ Chicken Pizza", 12.00, "Chicken Wings", "Cola"),
-                 ("Veggie Supreme Pizza", 10.50, "Garlic Bread", "Iced Tea"),
-                 ("Four Cheese Pizza", 11.50, "Caesar Salad", "Iced Tea")],
-        "side": [("Garlic Bread", 3.00), ("Chicken Wings", 5.50), ("Caesar Salad", 4.50), ("Cheesy Sticks", 3.75)],
-        "drink": [("Cola", 1.80), ("Iced Tea", 2.20)],
-        "dessert": [("Chocolate Lava Cake", 4.50)],
+        "main": [("Margherita Pizza", 1400, "Garlic Bread", "Cola"),
+                 ("Pepperoni Pizza", 1700, "Garlic Bread", "Cola"),
+                 ("BBQ Chicken Pizza", 1850, "Chicken Wings", "Cola"),
+                 ("Veggie Supreme Pizza", 1550, "Garlic Bread", "Iced Tea"),
+                 ("Four Cheese Pizza", 2100, "Caesar Salad", "Iced Tea")],
+        "side": [("Garlic Bread", 350), ("Chicken Wings", 650), ("Caesar Salad", 550), ("Cheesy Sticks", 450)],
+        "drink": [("Cola", 120), ("Iced Tea", 220)],
+        "dessert": [("Chocolate Lava Cake", 450)],
     },
     "South Asian": {
         "weight": 0.22, "suffixes": ["Tandoor", "Biryani House", "Dhaba"],
-        "main": [("Chicken Biryani", 7.00, "Raita", "Mint Lemonade"),
-                 ("Mutton Karahi", 12.50, "Garlic Naan", "Lassi"),
-                 ("Chicken Tikka", 8.50, "Garlic Naan", "Mint Lemonade"),
-                 ("Daal Makhani", 6.00, "Plain Naan", "Lassi"),
-                 ("Seekh Kebab Platter", 9.50, "Plain Naan", "Mint Lemonade")],
-        "side": [("Raita", 1.20), ("Garlic Naan", 1.50), ("Plain Naan", 1.00), ("Fresh Salad", 1.50)],
-        "drink": [("Lassi", 2.50), ("Mint Lemonade", 2.20)],
-        "dessert": [("Gulab Jamun", 3.00), ("Kheer", 3.25)],
+        "main": [("Chicken Biryani", 530, "Raita", "Mint Lemonade"),
+                 ("Mutton Karahi", 2100, "Garlic Naan", "Lassi"),
+                 ("Chicken Tikka", 650, "Garlic Naan", "Mint Lemonade"),
+                 ("Daal Makhani", 450, "Plain Naan", "Lassi"),
+                 ("Seekh Kebab Platter", 900, "Plain Naan", "Mint Lemonade")],
+        "side": [("Raita", 100), ("Garlic Naan", 80), ("Plain Naan", 40), ("Fresh Salad", 120)],
+        "drink": [("Lassi", 200), ("Mint Lemonade", 220)],
+        "dessert": [("Gulab Jamun", 250), ("Kheer", 280)],
     },
     "Chinese": {
         "weight": 0.12, "suffixes": ["Wok", "Dragon Kitchen", "Noodle Bar"],
-        "main": [("Chicken Chow Mein", 8.00, "Spring Rolls", "Iced Tea"),
-                 ("Kung Pao Chicken", 9.50, "Egg Fried Rice", "Iced Tea"),
-                 ("Beef Chilli Dry", 10.00, "Egg Fried Rice", "Cola"),
-                 ("Sweet and Sour Chicken", 9.00, "Egg Fried Rice", "Cola"),
-                 ("Vegetable Manchurian", 7.50, "Spring Rolls", "Iced Tea")],
-        "side": [("Spring Rolls", 3.50), ("Egg Fried Rice", 3.00), ("Hot and Sour Soup", 3.75), ("Dumplings", 4.50)],
-        "drink": [("Cola", 1.80), ("Iced Tea", 2.20)],
-        "dessert": [("Mango Pudding", 3.25)],
+        "main": [("Chicken Chow Mein", 750, "Spring Rolls", "Iced Tea"),
+                 ("Kung Pao Chicken", 950, "Egg Fried Rice", "Iced Tea"),
+                 ("Beef Chilli Dry", 1100, "Egg Fried Rice", "Cola"),
+                 ("Sweet and Sour Chicken", 950, "Egg Fried Rice", "Cola"),
+                 ("Vegetable Manchurian", 750, "Spring Rolls", "Iced Tea")],
+        "side": [("Spring Rolls", 350), ("Egg Fried Rice", 450), ("Hot and Sour Soup", 400), ("Dumplings", 550)],
+        "drink": [("Cola", 120), ("Iced Tea", 220)],
+        "dessert": [("Mango Pudding", 350)],
     },
     "Cafe": {
         "weight": 0.12, "suffixes": ["Cafe", "Coffee House", "Bakery"],
-        "main": [("Club Sandwich", 7.50, "Potato Wedges", "Iced Latte"),
-                 ("Chicken Pesto Panini", 8.25, "Side Salad", "Cappuccino"),
-                 ("Avocado Toast", 7.00, "Fruit Cup", "Cappuccino"),
-                 ("Breakfast Wrap", 6.50, "Hash Browns", "Americano"),
-                 ("Pasta Alfredo", 9.50, "Garlic Bread", "Iced Latte")],
-        "side": [("Potato Wedges", 3.00), ("Side Salad", 2.75), ("Fruit Cup", 3.00),
-                 ("Hash Browns", 2.50), ("Garlic Bread", 3.00)],
-        "drink": [("Cappuccino", 3.50), ("Iced Latte", 4.00), ("Americano", 2.80)],
-        "dessert": [("Blueberry Muffin", 3.00), ("Cheesecake Slice", 4.50)],
+        "main": [("Club Sandwich", 750, "Potato Wedges", "Iced Latte"),
+                 ("Chicken Pesto Panini", 850, "Side Salad", "Cappuccino"),
+                 ("Avocado Toast", 950, "Fruit Cup", "Cappuccino"),
+                 ("Breakfast Wrap", 650, "Hash Browns", "Americano"),
+                 ("Pasta Alfredo", 1200, "Garlic Bread", "Iced Latte")],
+        "side": [("Potato Wedges", 350), ("Side Salad", 300), ("Fruit Cup", 300),
+                 ("Hash Browns", 250), ("Garlic Bread", 350)],
+        "drink": [("Cappuccino", 550), ("Iced Latte", 650), ("Americano", 450)],
+        "dessert": [("Blueberry Muffin", 350), ("Cheesecake Slice", 650)],
     },
     "Grill": {
         "weight": 0.12, "suffixes": ["Grill", "Steakhouse", "Shawarma Spot"],
-        "main": [("Grilled Chicken Platter", 11.00, "Garlic Mayo Fries", "Cola"),
-                 ("Beef Steak", 16.00, "Mashed Potatoes", "Cola"),
-                 ("Lamb Chops", 15.50, "Grilled Vegetables", "Mint Lemonade"),
-                 ("Chicken Shawarma", 6.50, "Garlic Mayo Fries", "Cola"),
-                 ("Mixed Grill", 18.00, "Grilled Vegetables", "Mint Lemonade")],
-        "side": [("Garlic Mayo Fries", 3.00), ("Mashed Potatoes", 3.25),
-                 ("Grilled Vegetables", 3.75), ("Hummus", 3.00)],
-        "drink": [("Cola", 1.80), ("Mint Lemonade", 2.20)],
-        "dessert": [("Baklava", 4.00)],
+        "main": [("Grilled Chicken Platter", 1300, "Garlic Mayo Fries", "Cola"),
+                 ("Beef Steak", 2800, "Mashed Potatoes", "Cola"),
+                 ("Lamb Chops", 2600, "Grilled Vegetables", "Mint Lemonade"),
+                 ("Chicken Shawarma", 450, "Garlic Mayo Fries", "Cola"),
+                 ("Mixed Grill", 2900, "Grilled Vegetables", "Mint Lemonade")],
+        "side": [("Garlic Mayo Fries", 350), ("Mashed Potatoes", 350),
+                 ("Grilled Vegetables", 400), ("Hummus", 400)],
+        "drink": [("Cola", 120), ("Mint Lemonade", 220)],
+        "dessert": [("Baklava", 500)],
     },
 }
 
@@ -191,31 +194,38 @@ def is_open(opens_min: int, closes_min: int, t_min: int) -> bool:
     return t_min >= opens_min or t_min < closes_min
 
 
-def money(cents: int) -> str:
-    return f"{cents / 100:.2f}"
+def money(rupees: int) -> str:
+    """All money is whole Pakistani rupees (PKR). Stored in DECIMAL(10,2) as e.g. '1250.00'."""
+    return f"{rupees}.00"
 
 
 def hm(minutes: int) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}:00"
 
 
-def delivery_fee_cents(km: float) -> int:          # must match place_order
-    return round(149 + 35 * km)
+# Both formulas must give EXACTLY what place_order stores. place_order works on
+# distance_km as stored (DECIMAL(6,2), i.e. whole hundredths of a km) and MySQL's
+# ROUND() rounds halves up. So: use the distance in whole hundredths and integer
+# arithmetic (adding half the divisor before // = round half up). Python's round()
+# would round halves to even (52.5 -> 52) and disagree with MySQL (53).
+def delivery_fee(km: float) -> int:                # Rs 50 + Rs 15 per km
+    km_100 = round(km * 100)                       # km is already rounded to 2 decimals: 2.35 -> 235
+    return (5000 + 15 * km_100 + 50) // 100
 
 
-def estimated_minutes(km: float) -> int:           # must match place_order
-    return round(18 + 2.6 * km)
+def estimated_minutes(km: float) -> int:           # 18 + 2.6 min per km
+    km_100 = round(km * 100)
+    return (18000 + 26 * km_100 + 500) // 1000
 
 
 # --------------------------------------------------------------------------- generate
 def generate(n_orders: int):
     rng = random.Random(SEED)
-    # Names and phone numbers come from their OWN random stream (also derived from
-    # seed 42). Drawing them never consumes numbers from `rng`, so orders, timings,
-    # baskets and coordinates are exactly the same as before the names changed.
+    # Names and street lines come from their OWN random streams (also derived from
+    # seed 42). Drawing them never consumes numbers from `rng`, so changing a label
+    # never changes the orders, timings, baskets or coordinates.
     people_rng = random.Random(f"{SEED}-people")
-    fake = Faker("en_US")          # only for invented street lines now
-    Faker.seed(SEED)
+    street_rng = random.Random(f"{SEED}-streets")
 
     def point_in(area):
         """A random point near the area's centre (normal spread), kept inside the
@@ -236,7 +246,7 @@ def generate(n_orders: int):
     for cid in range(1, N_CUSTOMERS + 1):
         first, last = pk.person(people_rng)
         customers.append((cid, f"{first} {last}", f"{first.lower()}.{last.lower()}{cid}@example.com",
-                          pk.mobile(people_rng), "customer", before_start()))
+                          pk.fake_mobile(cid), "customer", before_start()))
         cust_weight.append(rng.lognormvariate(0, 1.0))         # a few heavy users
         home = rng.choice(AREAS)
         n_addr = rng.choices([1, 2, 3], [0.6, 0.3, 0.1])[0]
@@ -245,7 +255,7 @@ def generate(n_orders: int):
             aid += 1
             area = home if k == 0 else rng.choice(AREAS)
             lat, lng = point_in(area)
-            addresses.append((aid, cid, ["Home", "Work", "Other"][k], fake.street_address(),
+            addresses.append((aid, cid, ["Home", "Work", "Other"][k], pk.street_line(street_rng, area),
                               area, lat, lng, k == 0))
             cust_addrs[cid].append((aid, lat, lng))
     cust_cw = cum(cust_weight)
@@ -255,7 +265,7 @@ def generate(n_orders: int):
     used_names = set()
     cuisine_ids = {name: i for i, name in enumerate(
         list(CUISINES) + sorted(set(EXTRA_CUISINE.values()) - set(CUISINES)), start=1)}
-    rest_info = {}           # rid -> dict(lat, lng, opens, closes, min_cents, menu)
+    rest_info = {}           # rid -> dict(lat, lng, opens, closes, min (Rs), menu)
     cuisine_names = list(CUISINES)
     cuisine_w = [CUISINES[c]["weight"] for c in cuisine_names]
     ranks = list(range(1, N_RESTAURANTS + 1))
@@ -278,14 +288,14 @@ def generate(n_orders: int):
                 opens, closes = 10 * 60, 22 * 60
             else:
                 opens, closes = 11 * 60, 23 * 60
-        min_cents = rng.choice([0, 500, 800, 1000, 1200])
+        min_rs = rng.choice([300, 400, 500, 600, 800])      # minimum order, Rs
         suffix = rng.choice(tpl['suffixes'])
         name = f"{pk.surname(people_rng)}'s {suffix}"
         while name in used_names:                 # 50 surnames: avoid two "Khan's Tandoor"
             name = f"{pk.surname(people_rng)}'s {suffix}"
         used_names.add(name)
         restaurants.append((rid, name, area,
-                            lat, lng, hm(opens), hm(closes), money(min_cents),
+                            lat, lng, hm(opens), hm(closes), money(min_rs),
                             True, before_start()))
         restaurant_cuisine.append((rid, cuisine_ids[cuisine], True))            # primary
         extra = EXTRA_CUISINE.get(suffix)
@@ -296,14 +306,14 @@ def generate(n_orders: int):
             for entry in tpl[cat]:
                 name, price = entry[0], entry[1]
                 iid += 1
-                cents = int(round(price * 100 * rng.uniform(0.9, 1.15) / 5) * 5)
-                menu_items.append([iid, rid, name, CATEGORY_ID[cat], money(cents), True])
-                menu["by_name"][name] = (iid, cents)
-                menu[cat].append((iid, cents))
+                rs = int(round(price * rng.uniform(0.9, 1.15) / 10) * 10)     # nearest Rs 10
+                menu_items.append([iid, rid, name, CATEGORY_ID[cat], money(rs), True])
+                menu["by_name"][name] = (iid, rs)
+                menu[cat].append((iid, rs))
                 if cat == "main":
                     menu["mains_tpl"][iid] = (entry[2], entry[3])
         rest_info[rid] = {"lat": lat, "lng": lng, "opens": opens, "closes": closes,
-                          "min": min_cents, "menu": menu,
+                          "min": min_rs, "menu": menu,
                           "pop": 1.0 / ranks[rid - 1] ** 0.85,          # R3 Zipf popularity
                           "quality": rng.gauss(0, 0.3),                 # affects ratings
                           "prep_offset": rng.gauss(0, 3)}               # some kitchens are slower
@@ -322,7 +332,7 @@ def generate(n_orders: int):
     for rid in range(1, N_RIDERS + 1):
         lat, lng = point_in(rng.choice(AREAS))
         first, last = pk.person(people_rng, "m")          # riders: male names (realistic for PK)
-        riders.append([rid, f"{first} {last}", pk.mobile(people_rng),
+        riders.append([rid, f"{first} {last}", pk.fake_mobile(rid),
                        rng.choices(["bike", "scooter", "car"], [0.25, 0.6, 0.15])[0],
                        "available" if rng.random() < 0.85 else "offline", lat, lng, before_start()])
         rider_w.append(rng.lognormvariate(0, 0.5))
@@ -331,13 +341,15 @@ def generate(n_orders: int):
 
     # ---- promotions
     end = START + timedelta(days=DAYS)
-    promos = [  # code, restaurant, type, value, max, min, from, to, limit, active
-        ["WELCOME10", None, "percent", 10, 400, 1000, START - timedelta(days=60), datetime(2027, 3, 31), None, True],
-        ["SAVE5", None, "flat", 5, None, 2500, datetime(2026, 7, 1), datetime(2026, 9, 30), None, True],
-        ["SUMMER15", None, "percent", 15, 600, 1500, datetime(2026, 6, 1), datetime(2026, 8, 31), 3000, True],
+    # All amounts in whole rupees. percent: value = %, max = cap in Rs; flat: value = Rs off.
+    promos = [  # code, restaurant, type, value, max, min order, from, to, limit, active
+        ["WELCOME10", None, "percent", 10, 300, 1000, START - timedelta(days=60), datetime(2027, 3, 31), None, True],
+        ["SAVE200", None, "flat", 200, None, 2000, datetime(2026, 7, 1), datetime(2026, 9, 30), None, True],
+        ["SUMMER15", None, "percent", 15, 400, 1500, datetime(2026, 6, 1), datetime(2026, 8, 31), 3000, True],
         ["AUTUMN20", None, "percent", 20, 500, 1800, datetime(2026, 10, 1), datetime(2026, 12, 31), 2500, True],
-        ["FLASH3", None, "flat", 3, None, 1200, datetime(2026, 9, 10), datetime(2026, 9, 17), 400, True],
-        ["PAUSED25", None, "percent", 25, 800, 2000, datetime(2026, 6, 1), datetime(2027, 1, 1), None, False],
+        ["FLASH100", None, "flat", 100, None, 800, datetime(2026, 9, 10), datetime(2026, 9, 17), 400, True],
+        ["FEAST300", None, "flat", 300, None, 3500, datetime(2026, 11, 1), datetime(2027, 1, 31), 1500, True],
+        ["PAUSED25", None, "percent", 25, 600, 2000, datetime(2026, 6, 1), datetime(2027, 1, 1), None, False],
     ]
     for rid in rng.sample(range(1, N_RESTAURANTS + 1), 20):
         frm = START + timedelta(days=rng.randint(0, DAYS - 30))
@@ -376,6 +388,7 @@ def generate(n_orders: int):
             rid, km = rng.choices(near, [math.exp(-d / 3) for _, d in near])[0]
         else:
             rid, km = min(zip(cands, dists), key=lambda x: x[1])
+        km = round(km, 2)              # exactly the value stored in orders.distance_km
         ri = rest_info[rid]
         menu = ri["menu"]
 
@@ -413,10 +426,10 @@ def generate(n_orders: int):
                 promo_idx = rng.choice(specific or ok)
                 p = promos[promo_idx]
                 discount = (min(round(subtotal * p[3] / 100), p[4]) if p[2] == "percent"
-                            else min(p[3] * 100, subtotal))
+                            else min(p[3], subtotal))
                 used[promo_idx] += 1
                 redemptions.append((promo_idx + 1, oid, t0))      # promo_id, order_id, redeemed_at
-        fee = delivery_fee_cents(km)
+        fee = delivery_fee(km)
         total = subtotal - discount + fee
         est = estimated_minutes(km)
 

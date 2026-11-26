@@ -61,7 +61,8 @@ CREATE TABLE restaurants (
   rating_count   INT UNSIGNED   NOT NULL DEFAULT 0,
   created_at     DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (restaurant_id),
-  CONSTRAINT chk_restaurants_min_order CHECK (min_order >= 0),
+  -- money is whole Pakistani rupees (PKR): DECIMAL(10,2) holds e.g. 1250.00, never 1250.50
+  CONSTRAINT chk_restaurants_min_order CHECK (min_order >= 0 AND min_order = ROUND(min_order)),
   CONSTRAINT chk_restaurants_rating    CHECK (rating_avg IS NULL OR rating_avg BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -180,7 +181,7 @@ CREATE TABLE menu_items (
     REFERENCES restaurants (restaurant_id) ON DELETE CASCADE,
   CONSTRAINT fk_menu_items_category FOREIGN KEY (category_id)
     REFERENCES menu_category (category_id),
-  CONSTRAINT chk_menu_items_price CHECK (price > 0)
+  CONSTRAINT chk_menu_items_price CHECK (price > 0 AND price = ROUND(price))   -- whole rupees
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Promo codes. restaurant_id NULL = valid at every restaurant.
@@ -203,7 +204,10 @@ CREATE TABLE promotions (
   UNIQUE KEY uq_promotions_code (code),
   CONSTRAINT fk_promotions_restaurant FOREIGN KEY (restaurant_id)
     REFERENCES restaurants (restaurant_id) ON DELETE CASCADE,
-  CONSTRAINT chk_promotions_value   CHECK (discount_value > 0),
+  -- whole rupees (flat value, cap, minimum) and whole percentages
+  CONSTRAINT chk_promotions_value   CHECK (discount_value > 0 AND discount_value = ROUND(discount_value)
+                                         AND (max_discount IS NULL OR max_discount = ROUND(max_discount))
+                                         AND min_order = ROUND(min_order)),
   CONSTRAINT chk_promotions_percent CHECK (discount_type <> 'percent' OR discount_value <= 100),
   CONSTRAINT chk_promotions_dates   CHECK (valid_to > valid_from),
   CONSTRAINT chk_promotions_usage   CHECK (usage_limit IS NULL OR times_used <= usage_limit)
@@ -241,6 +245,9 @@ CREATE TABLE orders (
   CONSTRAINT fk_orders_rider      FOREIGN KEY (rider_id)      REFERENCES riders (rider_id),
   CONSTRAINT chk_orders_money     CHECK (subtotal >= 0 AND discount >= 0 AND delivery_fee >= 0
                                          AND discount <= subtotal AND total >= 0),
+  -- every amount is whole rupees (Rs); place_order rounds the fee and discount
+  CONSTRAINT chk_orders_whole_rs  CHECK (subtotal = ROUND(subtotal) AND discount = ROUND(discount)
+                                         AND delivery_fee = ROUND(delivery_fee) AND total = ROUND(total)),
   CONSTRAINT chk_orders_distance  CHECK (distance_km >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

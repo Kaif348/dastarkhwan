@@ -1,7 +1,7 @@
 // Admin promo management: list, create, activate/deactivate, delete.
 import { useEffect, useState } from 'react';
 import { Alert, Button, Chip, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
-import api, { errorText } from '../../api';
+import api, { dateOnly, errorText, money, nowPkt } from '../../api';
 
 const EMPTY = { code: '', discount_type: 'percent', discount_value: '', max_discount: '', min_order: '', usage_limit: '', valid_from: '', valid_to: '' };
 
@@ -24,7 +24,7 @@ export default function AdminPromos() {
     if (await run(api.post('/admin/promos', form), `Created ${form.code.toUpperCase()}`)) setForm(EMPTY);
   }
 
-  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const now = nowPkt();          // Pakistan time, same clock as the stored valid_from / valid_to
   return (
     <>
       <Typography variant="h4" gutterBottom>Promotions</Typography>
@@ -37,9 +37,9 @@ export default function AdminPromos() {
           <TextField select label="Type" value={form.discount_type} onChange={set('discount_type')} size="small" sx={{ minWidth: 110 }}>
             <MenuItem value="percent">percent</MenuItem><MenuItem value="flat">flat</MenuItem>
           </TextField>
-          <TextField label="Value" type="number" value={form.discount_value} onChange={set('discount_value')} required size="small" sx={{ width: 100 }} />
-          <TextField label="Max discount" type="number" value={form.max_discount} onChange={set('max_discount')} size="small" sx={{ width: 120 }} />
-          <TextField label="Min order" type="number" value={form.min_order} onChange={set('min_order')} size="small" sx={{ width: 110 }} />
+          <TextField label={form.discount_type === 'percent' ? 'Value (%)' : 'Value (Rs)'} type="number" inputProps={{ step: 1, min: 1 }} value={form.discount_value} onChange={set('discount_value')} required size="small" sx={{ width: 110 }} />
+          <TextField label="Max discount (Rs)" type="number" inputProps={{ step: 1, min: 1 }} value={form.max_discount} onChange={set('max_discount')} size="small" sx={{ width: 120 }} />
+          <TextField label="Min order (Rs)" type="number" inputProps={{ step: 1, min: 0 }} value={form.min_order} onChange={set('min_order')} size="small" sx={{ width: 110 }} />
           <TextField label="Usage limit" type="number" value={form.usage_limit} onChange={set('usage_limit')} size="small" sx={{ width: 110 }} />
           <TextField label="Valid from" type="datetime-local" value={form.valid_from} onChange={set('valid_from')} required size="small" InputLabelProps={{ shrink: true }} />
           <TextField label="Valid to" type="datetime-local" value={form.valid_to} onChange={set('valid_to')} required size="small" InputLabelProps={{ shrink: true }} />
@@ -61,9 +61,9 @@ export default function AdminPromos() {
               return (
                 <TableRow key={p.promo_id} hover>
                   <TableCell><b>{p.code}</b> {live && <Chip size="small" color="success" label="live" />}</TableCell>
-                  <TableCell>{p.discount_type === 'percent' ? `${p.discount_value}%${p.max_discount ? ` (max ${p.max_discount})` : ''}` : `−${p.discount_value}`}</TableCell>
-                  <TableCell>{p.min_order}</TableCell>
-                  <TableCell>{p.valid_from.slice(0, 10)} → {p.valid_to.slice(0, 10)}</TableCell>
+                  <TableCell>{p.discount_type === 'percent' ? `${p.discount_value}%${p.max_discount ? ` (max ${money(p.max_discount)})` : ''}` : `−${money(p.discount_value)}`}</TableCell>
+                  <TableCell>{money(p.min_order)}</TableCell>
+                  <TableCell>{dateOnly(p.valid_from)} → {dateOnly(p.valid_to)}</TableCell>
                   <TableCell>{p.times_used}{p.usage_limit ? ` / ${p.usage_limit}` : ''}</TableCell>
                   <TableCell>{p.restaurant_id ? `restaurant ${p.restaurant_id}` : 'all'}</TableCell>
                   <TableCell>

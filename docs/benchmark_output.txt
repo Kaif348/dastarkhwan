@@ -1,11 +1,11 @@
 reset: dropped 7 indexes
 measuring BEFORE ...
-applied indexes.sql in 1.9s; measuring AFTER ...
-  Q1 Restaurant dashboard: one restaurant's revenue per day,     1.86 ms ->    0.73 ms  (  2.5x)  key fk_orders_restaurant -> idx_orders_restaurant_placed
-  Q2 'My orders': a customer's 20 latest orders                  0.68 ms ->    0.44 ms  (  1.5x)  key fk_orders_customer -> idx_orders_customer_placed
-  Q3 Platform report: orders per hour for one week              21.56 ms ->    1.92 ms  ( 11.2x)  key None -> idx_orders_placed
-  Q4 Live board: all unfinished orders, oldest first            27.91 ms ->    0.18 ms  (151.1x)  key None -> idx_orders_status_placed
-  Q5 Cancelled orders in the last week (status + date range)    23.31 ms ->    0.58 ms  ( 39.9x)  key None -> idx_orders_status_placed
-  Q6 Restaurant menu: available items by category                0.27 ms ->    0.28 ms  (  1.0x)  key uq_menu_items_restaurant_name -> uq_menu_items_restaurant_name
-  Q7 assign_rider candidates: available riders                   1.83 ms ->    2.27 ms  (  0.8x)  key None -> idx_riders_status
+applied indexes.sql in 2.1s; measuring AFTER ...
+  Q1 Restaurant dashboard: one restaurant's revenue per day,     0.62 ms ->    0.45 ms  (  1.4x)  key fk_orders_restaurant -> idx_orders_restaurant_placed
+  Q2 'My orders': a customer's 20 latest orders                  0.74 ms ->    0.50 ms  (  1.5x)  key fk_orders_customer -> idx_orders_customer_placed
+  Q3 Platform report: orders per hour for one week              23.75 ms ->    1.99 ms  ( 11.9x)  key None -> idx_orders_placed
+  Q4 Live board: all unfinished orders, oldest first            31.10 ms ->    0.23 ms  (133.6x)  key None -> idx_orders_status_placed
+  Q5 Cancelled orders in the last week (status + date range)    25.21 ms ->    0.57 ms  ( 44.4x)  key None -> idx_orders_status_placed
+  Q6 Restaurant menu: available items by category                0.31 ms ->    0.50 ms  (  0.6x)  key uq_menu_items_restaurant_name -> uq_menu_items_restaurant_name
+  Q7 assign_rider candidates: available riders                   2.00 ms ->    2.18 ms  (  0.9x)  key None -> idx_riders_status
 wrote docs\performance.md

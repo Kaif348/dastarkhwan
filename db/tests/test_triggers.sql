@@ -7,6 +7,8 @@
 -- test rider is guaranteed to be the nearest one for assign_rider.
 -- =============================================================================
 USE food_delivery;
+-- Pakistan time (PKT = UTC+5, no daylight saving), the same clock the API sessions use.
+SET time_zone = '+05:00';
 
 DELIMITER $$
 
@@ -80,7 +82,7 @@ SET @a = LAST_INSERT_ID();
 INSERT INTO restaurants (name, area, lat, lng, opens_at, closes_at, min_order)
 VALUES ('TST Trigger Kitchen', 'Test Area', 31.955000, 74.755000, '00:00', '00:00', 0.00);
 SET @r = LAST_INSERT_ID();
-INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TST Meal', 1, 10.00);
+INSERT INTO menu_items (restaurant_id, name, category_id, price) VALUES (@r, 'TST Meal', 1, 650.00);
 SET @cart = JSON_ARRAY(JSON_OBJECT('item_id', LAST_INSERT_ID()));
 -- Rider standing exactly at the restaurant -> distance 0 -> picked first.
 INSERT INTO riders (full_name, phone, vehicle, status, lat, lng)
@@ -206,6 +208,11 @@ CALL tst_expect('X8 rider phone in another format is rejected (CHECK)',
   'INSERT INTO riders (full_name, phone, lat, lng) VALUES (''TST Bad Phone'', ''+1-555-000-0004'', 31.95, 74.75)', '[3819]');
 CALL tst_expect('X9 customer phone without the dash is rejected (CHECK)',
   'UPDATE users SET phone = ''03001234567'' WHERE user_id = @c', '[3819]');
+-- Money is whole Pakistani rupees (CHECK, error 3819)
+CALL tst_expect('X10 menu price with paisa (Rs 649.50) is rejected (CHECK)',
+  'UPDATE menu_items SET price = 649.50 WHERE restaurant_id = @r', '[3819]');
+CALL tst_expect('X11 promo with a fractional flat value is rejected (CHECK)',
+  'INSERT INTO promotions (code, discount_type, discount_value, valid_from, valid_to) VALUES (''TST_FRAC'', ''flat'', 150.50, NOW(), NOW() + INTERVAL 1 DAY)', '[3819]');
 
 -- ---------------------------------------------------------------- report
 SELECT n, result, test_name, expected, actual FROM tst_results ORDER BY n;

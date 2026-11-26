@@ -31,7 +31,7 @@ erDiagram
         int user_id PK
         varchar full_name
         varchar email UK
-        varchar phone
+        varchar phone "03XX-XXXXXXX or NULL"
         char password_hash "bcrypt; NULL = customer without login"
         enum role "customer owner rider admin"
         int restaurant_id FK "owner only"
@@ -42,7 +42,7 @@ erDiagram
         int address_id PK
         int customer_id FK "users.user_id"
         varchar label
-        varchar line1
+        varchar line1 "House 12, Street 4, G-9/2"
         varchar area "one of 8 real areas"
         decimal lat
         decimal lng
@@ -56,7 +56,7 @@ erDiagram
         decimal lng
         time opens_at
         time closes_at
-        decimal min_order
+        decimal min_order "whole Rs"
         smallint avg_prep_minutes
         bool is_active
         decimal rating_avg "cache, trigger-maintained"
@@ -82,13 +82,13 @@ erDiagram
         int restaurant_id FK "UK with name"
         varchar name
         tinyint category_id FK
-        decimal price
+        decimal price "whole Rs (CHECK)"
         bool is_available
     }
     RIDERS {
         int rider_id PK
         varchar full_name
-        varchar phone
+        varchar phone "03XX-XXXXXXX (CHECK)"
         enum vehicle
         enum status "available busy offline"
         decimal lat
@@ -99,7 +99,7 @@ erDiagram
         varchar code UK
         int restaurant_id FK "NULL = all restaurants"
         enum discount_type "percent flat"
-        decimal discount_value
+        decimal discount_value "Rs (flat) or % (percent), whole"
         decimal max_discount
         decimal min_order
         datetime valid_from
@@ -121,9 +121,9 @@ erDiagram
         int address_id FK
         int rider_id FK "NULL until assigned"
         enum status "placed accepted preparing ready picked_up delivered cancelled"
-        decimal subtotal "snapshot"
+        decimal subtotal "snapshot, whole Rs"
         decimal discount
-        decimal delivery_fee
+        decimal delivery_fee "Rs 50 + Rs 15/km"
         decimal total
         decimal distance_km
         smallint estimated_minutes "formula"
@@ -179,7 +179,7 @@ erDiagram
   (DECISIONS D30).
 - **restaurants ↔ cuisine is M:N** through **restaurant_cuisine** (composite PK
   `restaurant_id, cuisine_id`). Each restaurant has exactly one row with `is_primary = TRUE`
-  (e.g. Hussain's Tandoor: South Asian primary, BBQ second).
+  (e.g. Iqbal's Tandoor: South Asian primary, BBQ second).
 - **menu_category** is a lookup table: each menu item has exactly one category (FK
   `category_id`), and a category groups 0..n items.
 - An **order** belongs to exactly one customer, restaurant and delivery address. It has 1..n
@@ -189,3 +189,11 @@ erDiagram
   A promotion is redeemed 0..n times. `promotions.times_used` caches that count.
 - A **rider** delivers 0..n orders. An order has 0..1 rider (NULL until `assign_rider`).
 - **item_association** is a many-to-many from `menu_items` to itself: "people who bought A also bought B".
+
+## Units and formats
+- **Money** columns are `DECIMAL(10,2)` holding **whole Pakistani rupees** (e.g. `1250.00`).
+  CHECKs `x = ROUND(x)` on `menu_items.price`, `restaurants.min_order`, the promotion
+  amounts and the four `orders` money columns make "no paisa" a database rule (D32).
+  `DECIMAL(10,2)` holds up to Rs 99,999,999.99. The largest order is about Rs 24,000.
+- **Phones** match `03XX-XXXXXXX` (CHECK). The generated ones are the fake block `0300-00000xx`.
+- **Times** are Pakistan Standard Time (UTC+5). Every API session runs `SET time_zone = '+05:00'`.

@@ -1,6 +1,6 @@
 // Owner menu management: add, edit price, toggle availability, delete.
 import { useEffect, useState } from 'react';
-import { Alert, Button, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Button, InputAdornment, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import api, { errorText } from '../../api';
 
 export default function OwnerMenu() {
@@ -36,7 +36,7 @@ export default function OwnerMenu() {
           <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} sx={{ flex: 1 }}>
             {categories.map((c) => <MenuItem key={c.name} value={c.name}>{c.label}</MenuItem>)}
           </TextField>
-          <TextField label="Price" type="number" inputProps={{ step: '0.05', min: '0.05' }} value={form.price}
+          <TextField label="Price (Rs)" type="number" inputProps={{ step: '1', min: '1' }} value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })} required sx={{ flex: 1 }} />
           <Button type="submit" variant="contained">Add item</Button>
         </Stack>
@@ -45,7 +45,7 @@ export default function OwnerMenu() {
       <Paper sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead>
-            <TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell>Price</TableCell><TableCell>Available</TableCell><TableCell /></TableRow>
+            <TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell>Price (Rs)</TableCell><TableCell>Available</TableCell><TableCell /></TableRow>
           </TableHead>
           <TableBody>
             {items.map((m) => (
@@ -54,7 +54,8 @@ export default function OwnerMenu() {
                 <TableCell>{m.category}</TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={1}>
-                    <TextField size="small" type="number" sx={{ width: 100 }} inputProps={{ step: '0.05' }}
+                    <TextField size="small" type="number" sx={{ width: 110 }} inputProps={{ step: '1', min: '1' }}
+                      InputProps={{ startAdornment: <InputAdornment position="start">Rs</InputAdornment> }}
                       value={prices[m.item_id] ?? m.price} onChange={(e) => setPrices({ ...prices, [m.item_id]: e.target.value })} />
                     {prices[m.item_id] !== undefined && Number(prices[m.item_id]) !== m.price && (
                       <Button size="small" onClick={() => run(api.put(`/owner/menu-items/${m.item_id}`, { price: Number(prices[m.item_id]) }), `Price of ${m.name} updated`)
