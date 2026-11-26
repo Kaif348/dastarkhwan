@@ -1,8 +1,10 @@
 # Headless-browser render check of the built client.
 # Needs: API running (cd server && npm start) and the build served
 #        (cd client && npm run build && npm run preview). Then:
-#        python client/tests/render_check.py [--screenshots]
-#   --screenshots  also saves a 1366x1000 PNG of every page to docs/screenshots/
+#        python client/tests/render_check.py [--screenshots] [--live-order ID]
+#   --screenshots    also saves a 1440x1000 PNG of every page to docs/screenshots/
+#                    (+ a 390x844 phone PNG of the customer pages, *_mobile.png)
+#   --live-order ID  adds the customer tracking page of an order that is still in progress
 # Logs in through the API, plants the token in localStorage via a throwaway
 # page in client/dist (git-ignored), then dumps each page's final DOM text.
 import json, re, subprocess, sys, tempfile, urllib.request, urllib.parse, os, html
@@ -34,7 +36,7 @@ SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "do
 WANT_SHOTS = "--screenshots" in sys.argv
 
 
-def render(to, auth=None, cart=None, shot=None):
+def render(to, auth=None, cart=None, shot=None, mobile=False):
     """Returns (visible text, DOM title, glued-label problems). Optionally saves a PNG."""
     q = {"to": to}
     if auth: q.update(token=auth["token"], user=json.dumps(auth["user"]))
@@ -45,8 +47,11 @@ def render(to, auth=None, cart=None, shot=None):
                          capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace").stdout
     if shot:
         os.makedirs(SHOTS, exist_ok=True)
-        subprocess.run([CHROME, *flags, f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1366,1000",
+        subprocess.run([CHROME, *flags, f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1440,1000",
                         f"--screenshot={os.path.join(SHOTS, shot)}", url], capture_output=True, timeout=60)
+        if mobile:   # real phone viewport via device emulation (see mobile_shot.mjs)
+            subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mobile_shot.mjs"),
+                            url, os.path.join(SHOTS, shot.replace('.png', '_mobile.png'))], capture_output=True, timeout=90)
     title = html.unescape((re.findall(r"<title>(.*?)</title>", out, flags=re.S) or [""])[0])
     body = re.sub(r"<(script|style|title)[^>]*>.*?</\1>", " ", out, flags=re.S)
     text = html.unescape(re.sub(r"<[^>]+>", " ", body))
@@ -58,10 +63,14 @@ def render(to, auth=None, cart=None, shot=None):
 
 cust, owner, rider, admin = (login(f"{r}@demo.test") for r in ("customer", "owner", "rider", "admin"))
 rid = owner["user"]["restaurant_id"]
-menu = get(f"/api/restaurants/{rid}")["menu"]
-m = [x for x in menu if x["is_available"]][:2]
-cart = {"restaurant": {"restaurant_id": rid, "name": "x", "min_order": 0},
-        "lines": [{"item_id": i["item_id"], "name": i["name"], "price": i["price"], "qty": 1} for i in m]}
+rest = get(f"/api/restaurants/{rid}")
+avail = [x for x in rest["menu"] if x["is_available"]]
+# a realistic cart: two mains (one x2) and a side
+m = [x for x in avail if x["category"] == "main"][:2] + [x for x in avail if x["category"] == "side"][:1]
+cart = {"restaurant": {"restaurant_id": rid, "name": rest["name"], "min_order": rest["min_order"]},
+        "lines": [{"item_id": i["item_id"], "name": i["name"], "price": i["price"], "qty": 2 if k == 0 else 1} for k, i in enumerate(m)]}
+live = sys.argv[sys.argv.index("--live-order") + 1] if "--live-order" in sys.argv else None
+MOBILE = {"guest  /restaurants", "cust   /restaurants/:id (cart+ETA)", "cust   /checkout", "cust   /orders/:id (live)", "rider  /rider", "guest  /login"}
 last_order = [o for o in get("/api/orders/mine", cust["token"]) if o["status"] == "delivered"][0]["order_id"]
 
 pages = [
@@ -69,12 +78,13 @@ pages = [
     ("guest  /login", "/login", None, None, ["Dastarkhwan", "Food delivery, served smart", "Log in", "Demo logins"]),
     ("guest  /owner -> login redirect", "/owner", None, None, ["Log in"]),
     ("cust   /restaurants/:id (cart+ETA)", f"/restaurants/{rid}", cust, cart, ["Your cart", "Delivery ~", "Subtotal", "Rs "]),
-    ("cust   /checkout", "/checkout", cust, cart, ["Checkout", "Deliver to", "Home: House", "Subtotal Rs ", "Place order", "Rs 50 + Rs 15 per km", "JazzCash"]),
+    ("cust   /checkout", "/checkout", cust, cart, ["Checkout", "Deliver to", "Home · default", "Order summary", "Subtotal Rs ", "Place order", "Rs 50 + Rs 15 per km", "JazzCash", "Cash on delivery"]),
     # stale token (expired / old secret): must land on login with a message, not an empty "Deliver to" list
     ("cust   /checkout, stale token -> login", "/checkout", {"token": "stale.token.value", "user": cust["user"]}, cart,
      ["Log in", "Your session has expired"]),
     ("cust   /orders", "/orders", cust, None, ["My orders", "Delivered", "Rs "]),
     ("cust   /orders/:id (tracking)", f"/orders/{last_order}", cust, None, ["Order #", "Picked up", "Your review", "Subtotal Rs ", "Total Rs "]),
+    *([("cust   /orders/:id (live)", f"/orders/{live}", cust, None, ["Order #", "Estimated arrival", "Your rider", "Receipt", "Total Rs "])] if live else []),
     ("cust   /owner -> own home", "/owner", cust, None, ["Restaurants"]),
     ("owner  /owner", "/owner", owner, None, ["Incoming orders"]),
     ("owner  /owner/menu", "/owner/menu", owner, None, ["Menu", "Add item", "Price (Rs)"]),
@@ -85,7 +95,7 @@ pages = [
 ok_all = True
 for name, to, auth, c, expect in pages:
     shot = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") + ".png" if WANT_SHOTS else None
-    t, title, glued = render(to, auth, c, shot)
+    t, title, glued = render(to, auth, c, shot, mobile=name in MOBILE)
     missing = [e for e in expect + ["Dastarkhwan"] if e not in t]   # navbar name on every page
     if "Dastarkhwan" not in title:
         missing.append(f"tab title {title!r}")

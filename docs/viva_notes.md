@@ -1167,3 +1167,26 @@ for a shared meal in Pakistani homes. The name is defined once in `client/src/br
 database is still `food_delivery`, because renaming it would change every script and grant for
 no functional gain.
 
+## Change 2026-11-27: frontend redesign (D36)
+
+**What:** a new look for every page, UI only. Colours, fonts and component defaults live in
+one file, `client/src/theme.js` (terracotta primary, saffron accent, cream background, green
+for success, Poppins + Inter). Shared pieces are in `client/src/components/`: `PriceRow`
+(label left, "Rs 1,760" right), `StatusTimeline` (icon timeline), `RestaurantCover`
+(gradient + cuisine emoji instead of photos), and `ui.jsx` (page header, empty state,
+skeletons, rating, quantity stepper, status chip).
+
+**What did not change:** the database, the business rules and the existing API routes. The one
+server addition is `POST /api/addresses` (checkout's inline "add address"). It is additive and
+uses the same validation as registration, and it is covered by 6 smoke checks (110/110).
+
+**Examiner Q:** *The menu shows descriptions, but there is no description column. Where do they come from?*
+**A:** from the browser. `src/itemInfo.js` maps keywords in the dish name ("biryani", "karahi",
+"naan") to a short line, with a fallback per category. The schema was deliberately left alone.
+
+**Examiner Q:** *How did you check the layout on phones?*
+**A:** `render_check.py --screenshots` also saves 390 × 844 screenshots using Chrome's device
+emulation (`client/tests/mobile_shot.mjs`). A plain small window does not work: desktop Chrome
+widens it to about 500 px and only crops the image. The checks found a real bug: grid columns
+`1fr` cannot shrink below their content, so they became `minmax(0, 1fr)`.
+

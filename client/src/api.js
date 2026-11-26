@@ -31,8 +31,13 @@ api.interceptors.response.use(
 );
 
 // Readable message from an API error ({ error: '...' } body) for <Alert>s.
+// The API's own messages (business rules, validation) are shown as they are;
+// technical failures get a friendly sentence instead of "Network Error".
 export function errorText(err) {
-  return err?.response?.data?.error || err?.message || 'Something went wrong';
+  if (err?.response?.data?.error) return err.response.data.error;
+  if (!err?.response) return "We couldn't reach the server. Check your connection and try again.";
+  if (err.response.status >= 500) return 'Something went wrong on our side. Please try again in a moment.';
+  return err?.message || 'Something went wrong';
 }
 
 // Human labels for the order status values stored in the database.

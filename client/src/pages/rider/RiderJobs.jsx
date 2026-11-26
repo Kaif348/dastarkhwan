@@ -1,8 +1,25 @@
-// Rider jobs: active deliveries with Picked up / Delivered buttons.
+// Rider jobs: one big card per active delivery with large Picked up / Delivered
+// buttons (easy to hit on a phone), plus recent deliveries.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CardActions, CardContent, Chip, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
-import api, { dateTime, errorText, formatRs, STATUS_COLOR, STATUS_LABEL } from '../../api';
+import { Alert, Box, Button, Card, Chip, Paper, Snackbar, Typography } from '@mui/material';
+import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
+import HomeRounded from '@mui/icons-material/HomeRounded';
+import api, { dateTime, errorText, STATUS_LABEL } from '../../api';
 import PriceRow from '../../components/PriceRow';
+import { EmptyState, ListSkeleton, PageHeader, StatusChip } from '../../components/ui';
+
+function Stop({ icon, label, title, sub }) {
+  return (
+    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
+      <Box sx={{ width: 36, height: 36, borderRadius: '10px', bgcolor: 'background.default', display: 'grid', placeItems: 'center', color: 'primary.main', flexShrink: 0 }}>{icon}</Box>
+      <Box>
+        <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.2 }}>{label}</Typography>
+        <Typography sx={{ fontWeight: 600 }}>{title}</Typography>
+        <Typography variant="body2" color="text.secondary">{sub}</Typography>
+      </Box>
+    </Box>
+  );
+}
 
 export default function RiderJobs() {
   const [data, setData] = useState(null);
@@ -27,50 +44,56 @@ export default function RiderJobs() {
     }
   }
 
-  if (error) return <Alert severity="error">{error}</Alert>;
-  if (!data) return <Typography>Loading…</Typography>;
+  if (error && !data) return <Alert severity="error">{error}</Alert>;
+  if (!data) return <><PageHeader title="My jobs" /><ListSkeleton rows={3} height={120} /></>;
+  const busy = data.rider.status === 'busy';
   return (
     <>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 2 }}>
-        <Typography variant="h4">My jobs</Typography>
-        <Chip label={`${data.rider.full_name} · ${data.rider.status}`} color={data.rider.status === 'busy' ? 'warning' : 'success'} />
-      </Stack>
-      {data.active.length === 0 && <Alert severity="info" sx={{ mb: 2 }}>No active jobs. New jobs appear here automatically.</Alert>}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', mb: 3 }}>
-        {data.active.map((j) => (
-          <Card key={j.order_id}>
-            <CardContent>
-              <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
-                <Typography variant="h6">Order #{j.order_id}</Typography>
-                <Chip size="small" label={STATUS_LABEL[j.status]} color={STATUS_COLOR[j.status]} />
-              </Stack>
-              <Typography><b>Pick up:</b> {j.restaurant_name} ({j.restaurant_area})</Typography>
-              <Typography><b>Deliver to:</b> {j.customer_name}, {j.address_line1}, {j.address_area}</Typography>
-              <Typography variant="body2" color="text.secondary">{j.distance_km} km</Typography>
-              <PriceRow sx={{ mt: 1 }} bold={j.payment_method === 'cash'} amount={j.total}
-                label={j.payment_method === 'cash' ? 'Collect cash' : `Order total (prepaid, ${j.payment_method})`} />
-            </CardContent>
-            <CardActions>
-              <Button variant="contained" disabled={j.status !== 'ready'} onClick={() => setStatus(j.order_id, 'picked_up')}>Picked up</Button>
-              <Button variant="contained" color="success" disabled={j.status !== 'picked_up'} onClick={() => setStatus(j.order_id, 'delivered')}>Delivered</Button>
-              {['accepted', 'preparing'].includes(j.status) && <Typography variant="body2" color="text.secondary">food not ready yet</Typography>}
-            </CardActions>
-          </Card>
-        ))}
-      </Box>
-      <Typography variant="h6">Recent</Typography>
+      <PageHeader title="My jobs" subtitle={`Hi ${data.rider.full_name.split(' ')[0]}, jobs appear here automatically.`}
+        actions={<Chip label={busy ? 'On a delivery' : 'Available'} color={busy ? 'warning' : 'success'} sx={{ fontWeight: 700 }} />} />
+
+      {data.active.length === 0 ? (
+        <EmptyState emoji="🛵" title="No active jobs" text="Stay nearby. A new delivery will show up here as soon as a restaurant accepts an order." sx={{ mb: 3 }} />
+      ) : (
+        <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, 1fr)' }, mb: 4 }}>
+          {data.active.map((j) => (
+            <Card key={j.order_id} sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                <Typography variant="h5">Order #{j.order_id}</Typography>{' '}
+                <StatusChip status={j.status} size="medium" />
+              </Box>
+              <Stop icon={<StorefrontRounded fontSize="small" />} label="Pick up" title={j.restaurant_name} sub={j.restaurant_area} />
+              <Stop icon={<HomeRounded fontSize="small" />} label="Deliver to" title={j.customer_name} sub={`${j.address_line1}, ${j.address_area} · ${j.distance_km} km`} />
+              <Paper sx={{ p: 1.5, bgcolor: j.payment_method === 'cash' ? 'rgba(233,162,59,.15)' : 'background.default', boxShadow: 'none', border: 0 }}>
+                <PriceRow bold={j.payment_method === 'cash'} amount={j.total} sx={{ fontSize: '1.05rem' }}
+                  label={j.payment_method === 'cash' ? 'Collect cash' : `Order total (prepaid, ${j.payment_method})`} />
+              </Paper>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                <Button size="large" variant="contained" disabled={j.status !== 'ready'} onClick={() => setStatus(j.order_id, 'picked_up')}
+                  sx={{ py: 1.75, fontSize: '1.05rem' }}>Picked up</Button>
+                <Button size="large" variant="contained" color="success" disabled={j.status !== 'picked_up'} onClick={() => setStatus(j.order_id, 'delivered')}
+                  sx={{ py: 1.75, fontSize: '1.05rem' }}>Delivered</Button>
+              </Box>
+              {['accepted', 'preparing'].includes(j.status) && (
+                <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>The food is not ready yet. Head to the restaurant.</Typography>
+              )}
+            </Card>
+          ))}
+        </Box>
+      )}
+
+      <Typography variant="h6" sx={{ mb: 1.5 }}>Recent</Typography>
       <Paper>
-        <Table size="small">
-          <TableBody>
-            {data.recent.map((j) => (
-              <TableRow key={j.order_id}>
-                <TableCell>#{j.order_id}</TableCell><TableCell>{j.restaurant_name}</TableCell>
-                <TableCell>{dateTime(j.placed_at)}</TableCell>
-                <TableCell><Chip size="small" label={STATUS_LABEL[j.status]} color={STATUS_COLOR[j.status]} /></TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        {data.recent.length === 0 && <Typography color="text.secondary" sx={{ p: 2 }}>No deliveries yet.</Typography>}
+        {data.recent.map((j, i) => (
+          <Box key={j.order_id} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr auto', sm: '90px 1fr 170px auto' }, gap: 1.5, alignItems: 'center',
+                                      px: 2, py: 1.25, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+            <Typography sx={{ fontWeight: 600, display: { xs: 'none', sm: 'block' } }}>#{j.order_id}</Typography>
+            <Typography noWrap>{j.restaurant_name}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>{dateTime(j.placed_at)}</Typography>
+            <StatusChip status={j.status} />
+          </Box>
+        ))}
       </Paper>
       <Snackbar open={Boolean(toast)} autoHideDuration={4000} onClose={() => setToast('')} message={toast} />
     </>

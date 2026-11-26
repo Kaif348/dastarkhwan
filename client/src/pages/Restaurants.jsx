@@ -1,18 +1,65 @@
-// Restaurant list with area / cuisine / name filters.
+// Restaurant list: search + area / cuisine filters on top, card grid below.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Card, CardActionArea, CardContent, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Card, CardActionArea, Chip, InputAdornment, MenuItem, Paper, TextField, Tooltip, Typography } from '@mui/material';
+import SearchRounded from '@mui/icons-material/SearchRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import { Link } from 'react-router-dom';
 import api, { errorText, formatRs } from '../api';
+import { useAuth } from '../auth';
+import RestaurantCover, { cuisineEmoji } from '../components/RestaurantCover';
+import { CardGridSkeleton, EmptyState, PageHeader, RatingBadge } from '../components/ui';
+
+// Card estimate without a customer address: prep time + a typical 10-25 min ride.
+// The exact ETA (ML model, real distance) is shown on the restaurant page.
+const deliveryRange = (prep) => `${prep + 10}–${prep + 25} min`;
+
+function RestaurantCard({ r }) {
+  const cuisines = String(r.cuisines || r.cuisine).split(', ');
+  return (
+    <Card sx={{ height: '100%', transition: 'transform .15s, box-shadow .15s', '&:hover': { transform: 'translateY(-3px)', boxShadow: 6 },
+                opacity: r.is_open ? 1 : 0.65 }}>
+      <CardActionArea component={Link} to={`/restaurants/${r.restaurant_id}`} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
+        <RestaurantCover id={r.restaurant_id} cuisine={r.cuisine} height={118}>
+          <Chip size="small" label={r.is_open ? 'Open' : `Opens ${r.opens_at.slice(0, 5)}`}
+            sx={{ position: 'absolute', top: 12, left: 12, zIndex: 2, fontWeight: 700,
+                  bgcolor: r.is_open ? 'success.main' : 'rgba(0,0,0,.55)', color: '#fff' }} />
+        </RestaurantCover>
+        <Box sx={{ p: 2, flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'flex-start' }}>
+            <Typography variant="h6" sx={{ lineHeight: 1.25 }}>{r.name}</Typography>{' '}
+            <RatingBadge value={r.rating_avg} count={r.rating_count} />
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <PlaceOutlined sx={{ fontSize: 16 }} /> {r.area}
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+            {cuisines.map((c) => <Chip key={c} size="small" variant="outlined" label={`${cuisineEmoji(c)} ${c}`} sx={{ borderColor: 'divider' }} />)}
+          </Box>
+          <Box sx={{ mt: 'auto', pt: 1, display: 'flex', justifyContent: 'space-between', borderTop: 1, borderColor: 'divider', color: 'text.secondary' }}>
+            <Tooltip title="Prep time + typical ride. Exact ETA on the menu page.">
+              <Typography variant="body2" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <ScheduleRounded sx={{ fontSize: 16 }} /> {deliveryRange(r.avg_prep_minutes)}
+              </Typography>
+            </Tooltip>{' '}
+            <Typography variant="body2">Min {formatRs(r.min_order)}</Typography>
+          </Box>
+        </Box>
+      </CardActionArea>
+    </Card>
+  );
+}
 
 export default function Restaurants() {
+  const { user } = useAuth();
   const [filters, setFilters] = useState({ areas: [], cuisines: [] });
   const [area, setArea] = useState('');
   const [cuisine, setCuisine] = useState('');
   const [search, setSearch] = useState('');
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(null);       // null = loading
   const [error, setError] = useState('');
 
-  useEffect(() => { api.get('/restaurants/filters').then((r) => setFilters(r.data)); }, []);
+  useEffect(() => { api.get('/restaurants/filters').then((r) => setFilters(r.data)).catch(() => {}); }, []);
 
   // Re-query whenever a filter changes (small delay while typing in search).
   useEffect(() => {
@@ -24,41 +71,48 @@ export default function Restaurants() {
     return () => clearTimeout(t);
   }, [area, cuisine, search]);
 
+  const reset = () => { setArea(''); setCuisine(''); setSearch(''); };
+  const openCount = rows ? rows.filter((r) => r.is_open).length : 0;
+
   return (
     <>
-      <Typography variant="h4" gutterBottom>Restaurants</Typography>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 3 }}>
-        <TextField label="Search by name" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ flex: 2 }} />
-        <TextField select label="Area" value={area} onChange={(e) => setArea(e.target.value)} sx={{ flex: 1 }}>
+      <PageHeader title="Restaurants"
+        subtitle={user?.role === 'customer' ? 'What would you like to eat today?' : 'Islamabad & Rawalpindi kitchens, delivered.'}
+        actions={rows && <Typography color="text.secondary">{rows.length} restaurants · {openCount} open now</Typography>} />
+
+      {/* filter bar */}
+      <Paper sx={{ p: 1.5, mb: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '2fr 1fr 1fr' } }}>
+        <TextField placeholder="Search restaurants" aria-label="Search restaurants" value={search} onChange={(e) => setSearch(e.target.value)}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
+        <TextField select label="Area" value={area} onChange={(e) => setArea(e.target.value)}>
           <MenuItem value="">All areas</MenuItem>
           {filters.areas.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}
         </TextField>
-        <TextField select label="Cuisine" value={cuisine} onChange={(e) => setCuisine(e.target.value)} sx={{ flex: 1 }}>
+        <TextField select label="Cuisine" value={cuisine} onChange={(e) => setCuisine(e.target.value)}>
           <MenuItem value="">All cuisines</MenuItem>
-          {filters.cuisines.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+          {filters.cuisines.map((c) => <MenuItem key={c} value={c}>{cuisineEmoji(c)} {c}</MenuItem>)}
         </TextField>
-      </Stack>
-      {error && <Alert severity="error">{error}</Alert>}
-      {!error && rows.length === 0 && <Alert severity="info">No restaurants match these filters.</Alert>}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-        {rows.map((r) => (
-          <Card key={r.restaurant_id} sx={{ opacity: r.is_open ? 1 : 0.6 }}>
-            <CardActionArea component={Link} to={`/restaurants/${r.restaurant_id}`} sx={{ height: '100%' }}>
-              <CardContent>
-                <Typography variant="h6" noWrap>{r.name}</Typography>
-                <Typography variant="body2" color="text.secondary">{r.cuisines} · {r.area}</Typography>
-                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mt: 1.5 }} useFlexGap>
-                  <Chip size="small" label={r.is_open ? 'Open' : `Closed (${r.opens_at.slice(0, 5)}–${r.closes_at.slice(0, 5)})`}
-                        color={r.is_open ? 'success' : 'default'} />
-                  <Chip size="small" label={r.rating_avg ? `★ ${r.rating_avg} (${r.rating_count})` : 'No ratings'} />
-                  <Chip size="small" label={`~${r.avg_prep_minutes} min prep`} variant="outlined" />
-                  {r.min_order > 0 && <Chip size="small" label={`min ${formatRs(r.min_order)}`} variant="outlined" />}
-                </Stack>
-              </CardContent>
-            </CardActionArea>
-          </Card>
+      </Paper>
+      {/* quick cuisine chips */}
+      <Box sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 1, mb: 2 }}>
+        {filters.cuisines.map((c) => (
+          <Chip key={c} label={`${cuisineEmoji(c)} ${c}`} clickable onClick={() => setCuisine(cuisine === c ? '' : c)}
+            color={cuisine === c ? 'primary' : 'default'} variant={cuisine === c ? 'filled' : 'outlined'}
+            sx={{ bgcolor: cuisine === c ? undefined : 'background.paper', borderColor: 'divider' }} />
         ))}
       </Box>
+
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {!rows && !error && <CardGridSkeleton />}
+      {rows && rows.length === 0 && (
+        <EmptyState emoji="🔍" title="No restaurants match" text="Try another area or cuisine, or clear the search."
+          actionLabel="Clear filters" onAction={reset} />
+      )}
+      {rows && rows.length > 0 && (
+        <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+          {rows.map((r) => <RestaurantCard key={r.restaurant_id} r={r} />)}
+        </Box>
+      )}
     </>
   );
 }

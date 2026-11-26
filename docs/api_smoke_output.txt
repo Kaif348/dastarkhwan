@@ -8,12 +8,12 @@ PASS  200 POST   /api/auth/login                           login admin@demo.test
 PASS  200 GET    /api/me                                   me (customer)  -> Mehwish Gillani / customer
 PASS  401 GET    /api/me                                   me without token -> 401  -> Login required
 PASS  401 GET    /api/me                                   me with bad token -> 401  -> Invalid or expired token
-PASS  201 POST   /api/auth/register                        register new customer  -> user 8027, customer 8027
+PASS  201 POST   /api/auth/register                        register new customer  -> user 8033, customer 8033
 PASS  409 POST   /api/auth/register                        register same email -> 409  -> Email is already registered
 PASS  400 POST   /api/auth/register                        register unknown area -> 400  -> area must be one of: Blue Area, E-11, F-7, F-10, G-9, G-11, I-8, Saddar (Rawalpindi)
 PASS  400 POST   /api/auth/register                        register outside Islamabad/Rawalpindi -> 400  -> Address is outside the delivery area (Islamabad / Rawalpindi)
 PASS  400 POST   /api/auth/register                        register non-Pakistani phone -> 400  -> Phone must be a Pakistani mobile number like 0321-4567890
-PASS  201 POST   /api/auth/register                        register phone without dash is normalised  -> customer 8029
+PASS  201 POST   /api/auth/register                        register phone without dash is normalised  -> customer 8035
 PASS  check                                                phone stored as 03XX-XXXXXXX  -> 0345-0000095
 PASS  400 POST   /api/auth/register                        register missing fields -> 400  -> Missing field(s): full_name, phone, password, address
 
@@ -37,6 +37,12 @@ PASS  400 GET    /api/restaurants/abc                      bad id -> 400  -> Inv
 === customer helpers ===
 PASS  200 GET    /api/addresses                            my addresses  -> 1 address(es)
 PASS  403 GET    /api/addresses                            addresses as owner -> 403  -> Forbidden: requires role customer
+PASS  201 POST   /api/addresses                            add address (make default)  -> 12070: Office, Blue Area, default true
+PASS  200 GET    /api/addresses                            their list: new default first  -> Office*, Home
+PASS  check                                                   exactly one default, and it is the new one
+PASS  400 POST   /api/addresses                            add address unknown area -> 400  -> area must be one of: Blue Area, E-11, F-7, F-10, G-9, G-11, I-8, Saddar (Rawalpindi)
+PASS  400 POST   /api/addresses                            add address missing line1 -> 400  -> Missing field(s): line1
+PASS  403 POST   /api/addresses                            add address as owner -> 403  -> Forbidden: requires role customer
 PASS  200 POST   /api/delivery-estimate                    delivery estimate  -> 42 min via ml, 7.74 km
 PASS  200 GET    /api/recommendations?items=269            recommendations (cart with a main)  -> 2 suggestion(s): Raita
 PASS  200 GET    /api/recommendations?items=               recommendations (empty cart) -> []  -> []
@@ -47,79 +53,79 @@ PASS  400 POST   /api/promos/validate                      promo expired -> 400 
 PASS  400 POST   /api/promos/validate                      promo unknown -> 400 (SIGNAL)  -> Promo code not found
 
 === orders ===
-PASS  201 POST   /api/orders                               place order (CALL place_order)  -> order 100026, total 1466, predicted 42 min (ml)
+PASS  201 POST   /api/orders                               place order (CALL place_order)  -> order 100033, total 1466, predicted 42 min (ml)
 PASS  check                                                predicted_minutes saved  -> 42
 PASS  200 GET    /api/restaurants/1                        restaurant 1 menu
 PASS  400 POST   /api/orders                               item from another restaurant -> 400 (SIGNAL)  -> Item 1 does not belong to this restaurant
 PASS  403 POST   /api/orders                               order as owner -> 403  -> Forbidden: requires role customer
-PASS  200 GET    /api/orders/mine                          my orders  -> 50 orders, newest 100026
-PASS  200 GET    /api/orders/100026                        order detail + history  -> placed, 2 lines, history: placed
+PASS  200 GET    /api/orders/mine                          my orders  -> 50 orders, newest 100033
+PASS  200 GET    /api/orders/100033                        order detail + history  -> placed, 2 lines, history: placed
 PASS  check                                                delivery fee = Rs 50 + Rs 15/km (whole rupees)  -> Rs 166 for 7.74 km
 PASS  check                                                all order amounts are whole rupees  -> sub 1300, disc 0, fee 166, total 1466
 PASS  check                                                MySQL session clock is PKT (UTC+5)  -> +05:00, offset 300 min
-PASS  check                                                new order placed_at is Pakistan time  -> placed_at 2026-11-27 00:55:14, PKT now 2026-11-27 00:55
-PASS  404 GET    /api/orders/100026                        someone else's order -> 404  -> Order not found
+PASS  check                                                new order placed_at is Pakistan time  -> placed_at 2026-11-27 01:25:23, PKT now 2026-11-27 01:25
+PASS  404 GET    /api/orders/100033                        someone else's order -> 404  -> Order not found
 
 === owner ===
 PASS  200 GET    /api/owner/orders                         owner orders (active)  -> 1 active
 PASS  200 GET    /api/owner/orders?scope=all               owner orders (all)  -> 100 rows
 PASS  403 GET    /api/owner/orders                         owner endpoint as customer -> 403  -> Forbidden: requires role owner
-PASS  200 PATCH  /api/owner/orders/100026/status           accept order (assign_rider)  -> accepted, rider 1: Rider 1 assigned
+PASS  200 PATCH  /api/owner/orders/100033/status           accept order (assign_rider)  -> accepted, rider 1: Rider 1 assigned
 PASS  check                                                rider was assigned
-PASS  400 PATCH  /api/owner/orders/100026/status           illegal jump accepted -> ready -> 400 (trigger)  -> Illegal status change: accepted -> ready
-PASS  400 PATCH  /api/owner/orders/100026/status           old word 'confirmed' -> 400 (no longer a status)  -> status must be accepted, preparing, ready or cancelled
-PASS  400 PATCH  /api/owner/orders/100026/status           bad status word -> 400  -> status must be accepted, preparing, ready or cancelled
+PASS  400 PATCH  /api/owner/orders/100033/status           illegal jump accepted -> ready -> 400 (trigger)  -> Illegal status change: accepted -> ready
+PASS  400 PATCH  /api/owner/orders/100033/status           old word 'confirmed' -> 400 (no longer a status)  -> status must be accepted, preparing, ready or cancelled
+PASS  400 PATCH  /api/owner/orders/100033/status           bad status word -> 400  -> status must be accepted, preparing, ready or cancelled
 
 === rider ===
 PASS  200 GET    /api/rider/jobs                           rider jobs  -> 1 active, 10 recent
 PASS  check                                                new order is in rider jobs
-PASS  400 PATCH  /api/rider/orders/100026/status           picked_up before ready -> 400 (trigger)  -> Illegal status change: accepted -> picked_up
-PASS  400 PATCH  /api/rider/orders/100026/status           rider bad status -> 400  -> status must be picked_up or delivered
+PASS  400 PATCH  /api/rider/orders/100033/status           picked_up before ready -> 400 (trigger)  -> Illegal status change: accepted -> picked_up
+PASS  400 PATCH  /api/rider/orders/100033/status           rider bad status -> 400  -> status must be picked_up or delivered
 PASS  200 PATCH  /api/rider/location                       rider location update
 PASS  200 PATCH  /api/rider/location                       rider location restore
 PASS  400 PATCH  /api/rider/location                       rider location outside Islamabad/Rawalpindi -> 400  -> Location is outside the delivery area (Islamabad / Rawalpindi)
 PASS  400 PATCH  /api/rider/location                       rider location out of range -> 400  -> lat/lng out of range
-PASS  200 PATCH  /api/owner/orders/100026/status           owner cancels order  -> cancelled, payment refunded
+PASS  200 PATCH  /api/owner/orders/100033/status           owner cancels order  -> cancelled, payment refunded
 PASS  200 GET    /api/rider/jobs                           rider status after cancel  -> rider is available
 PASS  check                                                rider freed by trigger
 
 === reviews ===
-PASS  400 POST   /api/orders/100026/review                 review cancelled order -> 400 (trigger)  -> Only delivered orders can be reviewed
+PASS  400 POST   /api/orders/100033/review                 review cancelled order -> 400 (trigger)  -> Only delivered orders can be reviewed
 PASS  201 POST   /api/orders/100024/review                 review delivered order
 PASS  409 POST   /api/orders/100024/review                 review twice -> 409  -> This order has already been reviewed
 PASS  400 POST   /api/orders/100024/review                 rating out of range -> 400  -> rating must be 1-5
 
 === owner menu CRUD ===
 PASS  200 GET    /api/owner/menu-items                     list menu items  -> 13 items
-PASS  201 POST   /api/owner/menu-items                     create menu item  -> item 2587
-PASS  200 PUT    /api/owner/menu-items/2587                update menu item  -> price Rs 480, available false
-PASS  200 PUT    /api/owner/menu-items/2587                change category (name -> category_id)  -> category side
+PASS  201 POST   /api/owner/menu-items                     create menu item  -> item 2589
+PASS  200 PUT    /api/owner/menu-items/2589                update menu item  -> price Rs 480, available false
+PASS  200 PUT    /api/owner/menu-items/2589                change category (name -> category_id)  -> category side
 PASS  check                                                category stored via menu_category
 PASS  400 POST   /api/owner/menu-items                     unknown category -> 400  -> category must be one of main, side, drink, dessert
 PASS  400 POST   /api/owner/menu-items                     invalid price -> 400  -> price must be a whole number of rupees > 0 (e.g. 450)
 PASS  400 POST   /api/owner/menu-items                     price with paisa (Rs 9.99) -> 400  -> price must be a whole number of rupees > 0 (e.g. 450)
 PASS  404 PUT    /api/owner/menu-items/1                   other restaurant's item -> 404  -> Menu item not found
-PASS  204 DELETE /api/owner/menu-items/2587                delete menu item
+PASS  204 DELETE /api/owner/menu-items/2589                delete menu item
 PASS  409 DELETE /api/owner/menu-items/269                 delete item with order history -> 409  -> Item appears in past orders; mark it unavailable instead
 
 === admin (views) ===
 PASS  403 GET    /api/admin/kpis                           admin endpoint as owner -> 403  -> Forbidden: requires role admin
-PASS  200 GET    /api/admin/kpis                           kpis (v_kpi_summary)  -> revenue 250885624, orders 100007, AOV 2663, cancel 5.81%, 33.5 min
+PASS  200 GET    /api/admin/kpis                           kpis (v_kpi_summary)  -> revenue 250885624, orders 100008, AOV 2663, cancel 5.81%, 33.5 min
 PASS  200 GET    /api/admin/sales-daily?days=14            sales-daily (v_daily_sales)  -> 14 days, last 2026-11-27
 PASS  200 GET    /api/admin/orders-hourly                  orders-hourly (v_hourly_orders)  -> 24 hours
 PASS  200 GET    /api/admin/top-restaurants?limit=3        top-restaurants (v_restaurant_performance)  -> Zaidi's Dhaba #1 in F-7; Rana's Grill #1 in G-9; Siddiqui's Burger Co. #1 in G-11
 PASS  200 GET    /api/admin/top-items?limit=3              top-items (v_top_items)  -> Plain Naan, Garlic Naan, Fries
 PASS  200 GET    /api/admin/delivery-accuracy?days=7       delivery-accuracy (v_delivery_accuracy)  -> 7 days, overall MAE model 4.42
 PASS  200 GET    /api/admin/promos                         list promos  -> 27 promos
-PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE27214 id 37
+PASS  201 POST   /api/admin/promos                         create promo  -> SMOKE26403 id 39
 PASS  400 POST   /api/admin/promos                         bad promo (percent > 100) -> 400 (CHECK)  -> Invalid value: Check constraint 'chk_promotions_percent' is violated.
 PASS  400 POST   /api/admin/promos                         fractional flat promo (Rs 150.50) -> 400  -> discount_value must be a whole number (rupees or percent)
-PASS  200 PUT    /api/admin/promos/37                      update promo  -> value 20, active false
-PASS  204 DELETE /api/admin/promos/37                      delete promo
+PASS  200 PUT    /api/admin/promos/39                      update promo  -> value 20, active false
+PASS  204 DELETE /api/admin/promos/39                      delete promo
 PASS  409 DELETE /api/admin/promos/1                       delete used promo -> 409  -> Promo was used by orders; deactivate it instead
 
 === misc ===
 PASS  404 GET    /api/nope                                 unknown route -> 404  -> Not found
 PASS  200 GET    /api/me                                   admin token works for /me  -> admin
 
-104/104 passed, 0 failed
+110/110 passed, 0 failed

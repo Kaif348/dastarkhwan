@@ -1,28 +1,30 @@
 PASS  guest  /restaurants                    tab: Restaurants · Dastarkhwan          
-      text: Dastarkhwan Restaurants Login Register Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1653) ~15 min prep min Rs 500 Tareen's Tandoor South Asian, B
+      text: Dastarkhwan Restaurants Login Register Restaurants Islamabad & Rawalpindi kitchens, delivered. 100 restaurants · 36 open now ​ ​ Area ​ Area Cuisine ​ Cuisine 🥐 Bakery 🍢 BBQ 🍔 Burgers ☕ Cafe 🥡 Chinese 🍟 Fast Food 🔥 Grill 🍝 Italian
 PASS  guest  /login                          tab: Log in · Dastarkhwan               
-      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Biryani, karahi and everything in between from 200 kitchens across Islamabad and Rawalpindi, with delivery times predicted by machine learning. 🍛 🍢 🍕 🥙
 PASS  guest  /owner -> login redirect        tab: Log in · Dastarkhwan               
-      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Log in Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123): customer owner rider admin
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Biryani, karahi and everything in between from 200 kitchens across Islamabad and Rawalpindi, with delivery times predicted by machine learning. 🍛 🍢 🍕 🥙
 PASS  cust   /restaurants/:id (cart+ETA)     tab: Menu · Dastarkhwan                 
-      text: Dastarkhwan Restaurants My orders Cart 2 customer@demo.test (customer) Logout Iqbal's Tandoor South Asian, BBQ · Blue Area Open now ★ 4.47 (1653 reviews) Minimum order Rs 500 Delivery ~42 min (ML model, 7.74 km) Mains Chicken Biry
+      text: Dastarkhwan Restaurants My orders 4 C customer@demo.test Customer 🍛 Iqbal's Tandoor 4.5 (1,654) Blue Area South Asian, BBQ Open now Minimum order Rs 500 Delivery ~42 min (ML model, 7.74 km) Mains Sides Drinks Desserts Mains 🍛 Chic
 PASS  cust   /checkout                       tab: Checkout · Dastarkhwan             
-      text: Dastarkhwan Restaurants My orders Cart 2 customer@demo.test (customer) Logout Checkout x 1 × Chicken Biryani Rs 590 1 × Chicken Tikka Rs 690 Deliver to Home: House 716, Street 26, G-11/2, G-11 Deliver to Promo code Promo code Appl
+      text: Dastarkhwan Restaurants My orders 4 C customer@demo.test Customer Checkout 4 items from Iqbal's Tandoor 1 Deliver to Home · default House 716, Street 26, G-11/2, G-11 Add a new address Label Label Street address * Street address *
 PASS  cust   /checkout, stale token -> login tab: Log in · Dastarkhwan               
-      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Log in Your session has expired. Please log in again. Email * Email * Password * Password * Log in No account? Register Demo logins (password Demo@123)
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Biryani, karahi and everything in between from 200 kitchens across Islamabad and Rawalpindi, with delivery times predicted by machine learning. 🍛 🍢 🍕 🥙
 PASS  cust   /orders                         tab: My orders · Dastarkhwan            
-      text: Dastarkhwan Restaurants My orders Cart customer@demo.test (customer) Logout My orders # Placed Restaurant Status Total Delivery 100024 27 Nov 2026, 00:42 Iqbal's Tandoor Ready Rs 1,466 ~42 min Track 100023 27 Nov 2026, 00:35 Iqbal
+      text: Dastarkhwan Restaurants My orders C customer@demo.test Customer My orders 50 orders · 6 on the way Iqbal's Tandoor #100032 · 27 Nov 2026, 01:12 Placed ~42 min Rs 4,766 Track Iqbal's Tandoor #100031 · 27 Nov 2026, 01:12 Accepted ~4
 PASS  cust   /orders/:id (tracking)          tab: Order tracking · Dastarkhwan       
-      text: Dastarkhwan Restaurants My orders Cart customer@demo.test (customer) Logout Order #100023 Delivered Placed 00:35 Accepted 00:35 Preparing 00:36 Ready 00:36 Picked up 00:36 Delivered 00:36 Restaurant: Iqbal's Tandoor Rider: Imran M
+      text: Dastarkhwan Restaurants My orders C customer@demo.test Customer Order #100025 Delivered Placed 27 Nov 2026, 00:55 Order status Placed We sent your order to the restaurant 00:55 Accepted The restaurant accepted it and a rider was a
+PASS  cust   /orders/:id (live)              tab: Order tracking · Dastarkhwan       
+      text: Dastarkhwan Restaurants My orders C customer@demo.test Customer Order #100030 Preparing Placed 27 Nov 2026, 01:12 · updates every 5 s Order status Placed We sent your order to the restaurant 01:12 Accepted The restaurant accepted 
 PASS  cust   /owner -> own home              tab: Restaurants · Dastarkhwan          
-      text: Dastarkhwan Restaurants My orders Cart 0 customer@demo.test (customer) Logout Restaurants Search by name Search by name Area ​ Area Cuisine ​ Cuisine Iqbal's Tandoor South Asian, BBQ · Blue Area Open ★ 4.47 (1653) ~15 min prep min
+      text: Dastarkhwan Restaurants My orders 0 C customer@demo.test Customer Restaurants What would you like to eat today? 100 restaurants · 36 open now ​ ​ Area ​ Area Cuisine ​ Cuisine 🥐 Bakery 🍢 BBQ 🍔 Burgers ☕ Cafe 🥡 Chinese 🍟 Fast Food 
 PASS  owner  /owner                          tab: Incoming orders · Dastarkhwan      
-      text: Dastarkhwan Orders Menu owner@demo.test (owner) Logout Incoming orders Show finished # Placed Customer Items Total Status Rider Actions 100024 27 Nov 2026, 00:42 Mehwish Gillani G-11 2x Chicken Biryani, 1x Fresh Salad Rs 1,466 Rea
+      text: Dastarkhwan Orders Menu O owner@demo.test Restaurant owner Incoming orders 4 active · refreshes every 5 seconds Show finished New 1 #100032 01:12 1x Mint Lemonade, 2x Mutton Karahi, 1x Raita Mehwish Gillani · G-11 Rs 4,766 Accept 
 PASS  owner  /owner/menu                     tab: Menu management · Dastarkhwan      
-      text: Dastarkhwan Orders Menu owner@demo.test (owner) Logout Menu New item name * New item name * Category Mains Category Price (Rs) * Price (Rs) * Add item Name Category Price (Rs) Available Chicken Biryani main Rs ​ Delete Chicken Tik
+      text: Dastarkhwan Orders Menu O owner@demo.test Restaurant owner Menu 13 dishes · 13 available New dish name * New dish name * Category 🍛 Mains Category Price (Rs) * Rs Price (Rs) * Add item Dish Category Price (Rs) Available Chicken Bi
 PASS  rider  /rider                          tab: My jobs · Dastarkhwan              
-      text: Dastarkhwan My jobs rider@demo.test (rider) Logout My jobs Imran Mirza · busy Order #100024 Ready Pick up: Iqbal's Tandoor (Blue Area) Deliver to: Mehwish Gillani, House 716, Street 26, G-11/2, G-11 7.74 km Collect cash Rs 1,466 P
+      text: Dastarkhwan My jobs R rider@demo.test Rider My jobs Hi Imran, jobs appear here automatically. On a delivery Order #100029 Ready Pick up Iqbal's Tandoor Blue Area Deliver to Mehwish Gillani House 716, Street 26, G-11/2, G-11 · 7.74
 PASS  admin  /admin                          tab: Admin dashboard · Dastarkhwan      
-      text: Dastarkhwan Dashboard Promos admin@demo.test (admin) Logout Admin dashboard 14 days 30 days 90 days Revenue (delivered) Rs 250.9M Rs 250,882,692, all time Orders 100,005 94,197 delivered Avg order value Rs 2,663 Cancellation rate 
+      text: Dastarkhwan Dashboard Promos A admin@demo.test Admin Admin dashboard Platform performance across Islamabad and Rawalpindi 14 days 30 days 90 days Revenue (delivered) Rs 250.9M Rs 250,885,624, all time Orders 100,011 94,199 deliver
 PASS  admin  /admin/promos                   tab: Promotions · Dastarkhwan           
-      text: Dastarkhwan Dashboard Promos admin@demo.test (admin) Logout Promotions New promo Code * Code * Type percent Type Value (%) * Value (%) * Max discount (Rs) Max discount (Rs) Min order (Rs) Min order (Rs) Usage limit Usage limit Val
+      text: Dastarkhwan Dashboard Promos A admin@demo.test Admin Promotions 27 promo codes · 3 live now New promo Code * Code * Type Percent off Type Value (%) * Value (%) * Max discount (Rs) Max discount (Rs) Min order (Rs) Min order (Rs) Us

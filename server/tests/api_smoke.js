@@ -81,6 +81,20 @@ async function main() {
   const addrs = await call('my addresses', 'GET', '/api/addresses', { token: cust, note: (d) => `${d.length} address(es)` });
   await call('addresses as owner -> 403', 'GET', '/api/addresses', { token: owner, expect: 403 });
   const addressId = addrs.data[0].address_id;
+  // add an address (checkout's inline form), as the throwaway smoke customer so cleanup removes it
+  await call('add address (make default)', 'POST', '/api/addresses', {
+    token: other, expect: 201, body: { label: 'Office', line1: 'Office 4, Plaza 12, Jinnah Avenue', area: 'Blue Area', make_default: true },
+    note: (d) => `${d.address_id}: ${d.label}, ${d.area}, default ${d.is_default}` });
+  const otherAddrs = await call('their list: new default first', 'GET', '/api/addresses', { token: other,
+    note: (d) => d.map((a) => `${a.label}${a.is_default ? '*' : ''}`).join(', ') });
+  check('   exactly one default, and it is the new one',
+    otherAddrs.data.filter((a) => a.is_default).length === 1 && otherAddrs.data[0].label === 'Office');
+  await call('add address unknown area -> 400', 'POST', '/api/addresses', {
+    token: other, expect: 400, body: { line1: 'House 1', area: 'Lahore' } });
+  await call('add address missing line1 -> 400', 'POST', '/api/addresses', {
+    token: other, expect: 400, body: { area: 'F-7' } });
+  await call('add address as owner -> 403', 'POST', '/api/addresses', {
+    token: owner, expect: 403, body: { line1: 'x', area: 'F-7' } });
   await call('delivery estimate', 'POST', '/api/delivery-estimate', {
     token: cust, body: { restaurant_id: rid, address_id: addressId, items_count: 2 },
     note: (d) => `${d.minutes} min via ${d.source}, ${d.distance_km} km` });

@@ -1,8 +1,9 @@
-// The customer's order list.
+// The customer's order list: one card per order, newest first.
 import { useEffect, useState } from 'react';
-import { Alert, Button, Chip, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
-import api, { dateTime, errorText, formatRs, STATUS_COLOR, STATUS_LABEL } from '../api';
+import api, { dateTime, errorText, formatRs } from '../api';
+import { EmptyState, ListSkeleton, PageHeader, StatusChip } from '../components/ui';
 
 export default function MyOrders() {
   const [rows, setRows] = useState(null);
@@ -10,38 +11,44 @@ export default function MyOrders() {
   useEffect(() => { api.get('/orders/mine').then((r) => setRows(r.data)).catch((e) => setError(errorText(e))); }, []);
 
   if (error) return <Alert severity="error">{error}</Alert>;
-  if (!rows) return <Typography>Loading…</Typography>;
+  if (!rows) return <><PageHeader title="My orders" /><ListSkeleton rows={6} height={72} /></>;
+  if (rows.length === 0) {
+    return (
+      <>
+        <PageHeader title="My orders" />
+        <EmptyState emoji="🧾" title="No orders yet" text="When you order, you can follow it here live." actionLabel="Find something to eat" actionTo="/restaurants" />
+      </>
+    );
+  }
+  const active = rows.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length;
   return (
     <>
-      <Typography variant="h4" gutterBottom>My orders</Typography>
-      {rows.length === 0 && <Alert severity="info">No orders yet.</Alert>}
-      <Paper sx={{ overflowX: 'auto' }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>#</TableCell><TableCell>Placed</TableCell><TableCell>Restaurant</TableCell>
-              <TableCell>Status</TableCell><TableCell align="right">Total</TableCell><TableCell>Delivery</TableCell><TableCell />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.map((o) => (
-              <TableRow key={o.order_id} hover>
-                <TableCell>{o.order_id}</TableCell>
-                <TableCell>{dateTime(o.placed_at)}</TableCell>
-                <TableCell>{o.restaurant_name}</TableCell>
-                <TableCell><Chip size="small" label={STATUS_LABEL[o.status]} color={STATUS_COLOR[o.status]} /></TableCell>
-                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatRs(o.total)}</TableCell>
-                <TableCell>{o.actual_minutes != null ? `${o.actual_minutes} min` : `~${o.predicted_minutes ?? o.estimated_minutes} min`}</TableCell>
-                <TableCell>
-                  <Button size="small" component={Link} to={`/orders/${o.order_id}`}>
-                    {o.status === 'delivered' && !o.reviewed ? 'Review' : 'Track'}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Paper>
+      <PageHeader title="My orders" subtitle={`${rows.length} orders${active ? ` · ${active} on the way` : ''}`} />
+      <Box sx={{ display: 'grid', gap: 1.5 }}>
+        {rows.map((o) => {
+          const live = !['delivered', 'cancelled'].includes(o.status);
+          const time = o.actual_minutes != null ? `${o.actual_minutes} min` : `~${o.predicted_minutes ?? o.estimated_minutes} min`;
+          return (
+            <Card key={o.order_id} sx={{ p: 2, display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 2 },
+                                          gridTemplateColumns: { xs: '1fr auto', sm: '2fr 1.2fr 1fr auto' },
+                                          borderLeft: live ? 4 : 0, borderLeftColor: 'primary.main' }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 600 }} noWrap>{o.restaurant_name}</Typography>
+                <Typography variant="body2" color="text.secondary">#{o.order_id} · {dateTime(o.placed_at)}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <StatusChip status={o.status} />
+                <Typography variant="body2" color="text.secondary">{time}</Typography>
+              </Box>{' '}
+              <Typography sx={{ fontWeight: 700, textAlign: { sm: 'right' }, whiteSpace: 'nowrap' }}>{formatRs(o.total)}</Typography>
+              <Button size="small" variant={live || (o.status === 'delivered' && !o.reviewed) ? 'contained' : 'outlined'}
+                component={Link} to={`/orders/${o.order_id}`} sx={{ justifySelf: 'end' }}>
+                {live ? 'Track' : o.status === 'delivered' && !o.reviewed ? 'Review' : 'Details'}
+              </Button>
+            </Card>
+          );
+        })}
+      </Box>
     </>
   );
 }

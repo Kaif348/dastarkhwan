@@ -4,6 +4,7 @@ const { query, withConnection } = require('../db');
 const { HttpError, requireFields, toId } = require('../errors');
 const { authenticate, requireRole } = require('../middleware/auth');
 const eta = require('../services/eta');
+const { AREA_NAMES, CENTRE, isArea } = require('../areas');
 
 const router = express.Router();
 
@@ -77,6 +78,41 @@ router.get('/addresses', authenticate, requireRole('customer'), async (req, res)
     [req.user.customer_id]
   );
   res.json(rows.map((a) => ({ ...a, is_default: Boolean(a.is_default) })));
+});
+
+// POST /api/addresses  body: { label?, line1, area, make_default? }
+// Adds a delivery address for the logged-in customer (Checkout's "add address").
+// Same rules as the address given at registration: a known area, and the area's
+// centre as coordinates (no map in this project). Returns the new row (201).
+router.post('/addresses', authenticate, requireRole('customer'), async (req, res) => {
+  const b = req.body;
+  requireFields(b, ['line1', 'area']);
+  if (!isArea(b.area)) throw new HttpError(400, `area must be one of: ${AREA_NAMES.join(', ')}`);
+  const line1 = String(b.line1).trim();
+  if (line1.length < 3 || line1.length > 200) throw new HttpError(400, 'Address line must be 3-200 characters');
+  const label = String(b.label || 'Home').trim().slice(0, 30) || 'Home';
+  const { lat, lng } = CENTRE[b.area];
+  const makeDefault = Boolean(b.make_default);
+
+  // "only one default" is two statements, so they run in one transaction
+  const row = await withConnection(async (conn) => {
+    await conn.beginTransaction();
+    try {
+      if (makeDefault) {
+        await conn.query('UPDATE addresses SET is_default = FALSE WHERE customer_id = ?', [req.user.customer_id]);
+      }
+      const [r] = await conn.query(
+        `INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [req.user.customer_id, label, line1, b.area, lat, lng, makeDefault]
+      );
+      await conn.commit();
+      return { address_id: r.insertId, label, line1, area: b.area, lat, lng, is_default: makeDefault };
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    }
+  });
+  res.status(201).json(row);
 });
 
 // GET /api/menu-categories -> the menu_category lookup table (public), for dropdowns

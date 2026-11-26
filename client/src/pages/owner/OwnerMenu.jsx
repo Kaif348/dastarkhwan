@@ -1,10 +1,15 @@
 // Owner menu management: add, edit price, toggle availability, delete.
 import { useEffect, useState } from 'react';
-import { Alert, Button, InputAdornment, MenuItem, Paper, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, IconButton, InputAdornment, MenuItem, Paper, Switch, Table, TableBody, TableCell,
+         TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import AddRounded from '@mui/icons-material/AddRounded';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import api, { errorText } from '../../api';
+import { ListSkeleton, PageHeader } from '../../components/ui';
+import { categoryEmoji } from '../../itemInfo';
 
 export default function OwnerMenu() {
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(null);
   const [categories, setCategories] = useState([]);  // from the menu_category table
   const [prices, setPrices] = useState({});          // edited prices, by item_id
   const [form, setForm] = useState({ name: '', category: 'main', price: '' });
@@ -12,7 +17,7 @@ export default function OwnerMenu() {
 
   const load = () => api.get('/owner/menu-items').then((r) => setItems(r.data)).catch((e) => setMsg({ severity: 'error', text: errorText(e) }));
   useEffect(() => { load(); }, []);
-  useEffect(() => { api.get('/menu-categories').then((r) => setCategories(r.data)); }, []);
+  useEffect(() => { api.get('/menu-categories').then((r) => setCategories(r.data)).catch(() => {}); }, []);
 
   async function run(promise, okText) {
     try { await promise; setMsg({ severity: 'success', text: okText }); load(); }
@@ -24,58 +29,73 @@ export default function OwnerMenu() {
     run(api.post('/owner/menu-items', { ...form, price: Number(form.price) }), `Added ${form.name}`)
       .then(() => setForm({ name: '', category: 'main', price: '' }));
   };
+  const labelOf = (name) => categories.find((c) => c.name === name)?.label || name;
+  const available = items ? items.filter((m) => m.is_available).length : 0;
 
   return (
     <>
-      <Typography variant="h4" gutterBottom>Menu</Typography>
+      <PageHeader title="Menu" subtitle={items ? `${items.length} dishes · ${available} available` : 'Loading…'} />
       {msg && <Alert severity={msg.severity} onClose={() => setMsg(null)} sx={{ mb: 2 }}>{msg.text}</Alert>}
 
-      <Paper sx={{ p: 2, mb: 2 }}>
-        <Stack component="form" direction={{ xs: 'column', sm: 'row' }} spacing={2} onSubmit={create}>
-          <TextField label="New item name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required sx={{ flex: 2 }} />
-          <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} sx={{ flex: 1 }}>
-            {categories.map((c) => <MenuItem key={c.name} value={c.name}>{c.label}</MenuItem>)}
-          </TextField>
-          <TextField label="Price (Rs)" type="number" slotProps={{ htmlInput: { step: '1', min: '1' } }} value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })} required sx={{ flex: 1 }} />
-          <Button type="submit" variant="contained">Add item</Button>
-        </Stack>
+      <Paper component="form" onSubmit={create} sx={{ p: 2, mb: 3, display: 'grid', gap: 1.5, alignItems: 'center',
+                                                     gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '2fr 1fr 1fr auto' } }}>
+        <TextField label="New dish name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+          {categories.map((c) => <MenuItem key={c.name} value={c.name}>{categoryEmoji(c.name)} {c.label}</MenuItem>)}
+        </TextField>
+        <TextField label="Price (Rs)" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required
+          slotProps={{ htmlInput: { step: '1', min: '1' }, input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }} />
+        <Button type="submit" variant="contained" size="large" startIcon={<AddRounded />}>Add item</Button>
       </Paper>
 
-      <Paper sx={{ overflowX: 'auto' }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell align="right">Price (Rs)</TableCell><TableCell>Available</TableCell><TableCell /></TableRow>
-          </TableHead>
-          <TableBody>
-            {items.map((m) => (
-              <TableRow key={m.item_id} hover>
-                <TableCell>{m.name}</TableCell>
-                <TableCell>{m.category}</TableCell>
-                <TableCell align="right">
-                  <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-                    <TextField size="small" type="number" sx={{ width: 110 }} slotProps={{ htmlInput: { step: '1', min: '1' },
-                                  input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }}
-                      value={prices[m.item_id] ?? m.price} onChange={(e) => setPrices({ ...prices, [m.item_id]: e.target.value })} />
-                    {prices[m.item_id] !== undefined && Number(prices[m.item_id]) !== m.price && (
-                      <Button size="small" onClick={() => run(api.put(`/owner/menu-items/${m.item_id}`, { price: Number(prices[m.item_id]) }), `Price of ${m.name} updated`)
-                        .then(() => setPrices({ ...prices, [m.item_id]: undefined }))}>Save</Button>
-                    )}
-                  </Stack>
-                </TableCell>
-                <TableCell>
-                  <Switch checked={m.is_available}
-                    onChange={(e) => run(api.put(`/owner/menu-items/${m.item_id}`, { is_available: e.target.checked }),
-                      `${m.name} is now ${e.target.checked ? 'available' : 'unavailable'}`)} />
-                </TableCell>
-                <TableCell>
-                  <Button size="small" color="error" onClick={() => run(api.delete(`/owner/menu-items/${m.item_id}`), `Deleted ${m.name}`)}>Delete</Button>
-                </TableCell>
+      {!items ? <ListSkeleton rows={8} /> : (
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Dish</TableCell><TableCell>Category</TableCell>
+                <TableCell align="right">Price (Rs)</TableCell><TableCell align="center">Available</TableCell><TableCell />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Paper>
+            </TableHead>
+            <TableBody>
+              {items.map((m) => {
+                const edited = prices[m.item_id] !== undefined && Number(prices[m.item_id]) !== m.price;
+                return (
+                  <TableRow key={m.item_id} hover sx={{ opacity: m.is_available ? 1 : 0.6 }}>
+                    <TableCell sx={{ fontWeight: 600 }}>{m.name}</TableCell>
+                    <TableCell><Chip size="small" variant="outlined" label={`${categoryEmoji(m.category)} ${labelOf(m.category)}`} sx={{ borderColor: 'divider' }} /></TableCell>
+                    <TableCell align="right">
+                      <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
+                        {edited && (
+                          <Button size="small" variant="contained" onClick={() => run(api.put(`/owner/menu-items/${m.item_id}`, { price: Number(prices[m.item_id]) }), `Price of ${m.name} updated`)
+                            .then(() => setPrices({ ...prices, [m.item_id]: undefined }))}>Save</Button>
+                        )}
+                        <TextField size="small" type="number" sx={{ width: 130 }} value={prices[m.item_id] ?? m.price}
+                          onChange={(e) => setPrices({ ...prices, [m.item_id]: e.target.value })}
+                          slotProps={{ htmlInput: { step: '1', min: '1', 'aria-label': `Price of ${m.name}` },
+                                       input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }} />
+                      </Box>
+                    </TableCell>
+                    <TableCell align="center">
+                      <Switch checked={m.is_available} color="success" slotProps={{ input: { 'aria-label': `${m.name} available` } }}
+                        onChange={(e) => run(api.put(`/owner/menu-items/${m.item_id}`, { is_available: e.target.checked }),
+                          `${m.name} is now ${e.target.checked ? 'available' : 'unavailable'}`)} />
+                    </TableCell>
+                    <TableCell align="right">
+                      <Tooltip title={`Delete ${m.name}`}>
+                        <IconButton color="error" onClick={() => run(api.delete(`/owner/menu-items/${m.item_id}`), `Deleted ${m.name}`)}>
+                          <DeleteOutlineRounded />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+      {items && items.length === 0 && <Typography color="text.secondary" sx={{ mt: 2 }}>No dishes yet. Add your first one above.</Typography>}
     </>
   );
 }
