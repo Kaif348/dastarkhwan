@@ -108,6 +108,9 @@ CALL tst_expect('setup: back-date placed_at by 37 min',
 
 CALL tst_expect('L1 placed -> confirmed',   'UPDATE orders SET status = ''confirmed'' WHERE order_id = @o1', NULL);
 CALL tst_expect('L2 confirmed -> preparing', 'UPDATE orders SET status = ''preparing'' WHERE order_id = @o1', NULL);
+CALL tst_expect('X4a illegal skip preparing -> picked_up',
+  'UPDATE orders SET status = ''picked_up'' WHERE order_id = @o1', 'Illegal status change: preparing -> picked_up');
+CALL tst_expect('L2b preparing -> ready', 'UPDATE orders SET status = ''ready'' WHERE order_id = @o1', NULL);
 CALL tst_expect('X4 picked_up with no rider is rejected',
   'UPDATE orders SET status = ''picked_up'' WHERE order_id = @o1', 'no rider assigned');
 
@@ -119,7 +122,7 @@ CALL tst_check('R1 nearest (test) rider assigned and marked busy',
 CALL tst_expect('R2 second assign_rider on same order refused',
   'CALL assign_rider(@o1, @got_rider)', 'already has rider');
 
-CALL tst_expect('L4 preparing -> picked_up', 'UPDATE orders SET status = ''picked_up'' WHERE order_id = @o1', NULL);
+CALL tst_expect('L4 ready -> picked_up', 'UPDATE orders SET status = ''picked_up'' WHERE order_id = @o1', NULL);
 CALL tst_expect('L5 picked_up -> delivered', 'UPDATE orders SET status = ''delivered'' WHERE order_id = @o1', NULL);
 
 -- ---- what the triggers filled in
@@ -129,9 +132,9 @@ CALL tst_check('D1 delivered_at set by trigger',
 CALL tst_check('D2 actual_minutes computed = 37',
   (SELECT actual_minutes BETWEEN 37 AND 38 FROM orders WHERE order_id = @o1),
   (SELECT CONCAT('actual_minutes=', IFNULL(actual_minutes, 'NULL')) FROM orders WHERE order_id = @o1));
-CALL tst_check('H1 history has all 5 steps in order',
+CALL tst_check('H1 history has all 6 steps in order',
   (SELECT GROUP_CONCAT(CONCAT(IFNULL(old_status, ''), '->', new_status) ORDER BY history_id)
-          = '->placed,placed->confirmed,confirmed->preparing,preparing->picked_up,picked_up->delivered'
+          = '->placed,placed->confirmed,confirmed->preparing,preparing->ready,ready->picked_up,picked_up->delivered'
      FROM order_status_history WHERE order_id = @o1),
   (SELECT GROUP_CONCAT(CONCAT(IFNULL(old_status, ''), '->', new_status) ORDER BY history_id)
      FROM order_status_history WHERE order_id = @o1));
@@ -166,6 +169,7 @@ CALL tst_expect('setup: order 2 -> confirmed', 'UPDATE orders SET status = ''con
 CALL tst_expect('F2 freed rider can be assigned again', 'CALL assign_rider(@o2, @got_rider)', NULL);
 CALL tst_check('F3 it was the same test rider', (@got_rider = @rider), CONCAT('got rider ', IFNULL(@got_rider, 'NULL')));
 CALL tst_expect('setup: order 2 -> preparing', 'UPDATE orders SET status = ''preparing'' WHERE order_id = @o2', NULL);
+CALL tst_expect('setup: order 2 -> ready', 'UPDATE orders SET status = ''ready'' WHERE order_id = @o2', NULL);
 CALL tst_expect('setup: order 2 -> picked_up', 'UPDATE orders SET status = ''picked_up'' WHERE order_id = @o2', NULL);
 CALL tst_expect('setup: order 2 -> delivered', 'UPDATE orders SET status = ''delivered'' WHERE order_id = @o2', NULL);
 

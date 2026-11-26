@@ -19,6 +19,8 @@ USE food_delivery;
 -- ---------------------------------------------------------------------------
 -- 1. DROP in FK-safe order: tables that reference others go first.
 -- ---------------------------------------------------------------------------
+DROP TABLE IF EXISTS item_association;
+DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS order_status_history;
@@ -61,6 +63,7 @@ CREATE TABLE restaurants (
   opens_at       TIME           NOT NULL,
   closes_at      TIME           NOT NULL,
   min_order      DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
+  avg_prep_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 15,  -- typical kitchen time; refreshed from history by generate_data.py
   is_active      BOOLEAN        NOT NULL DEFAULT TRUE,
   rating_avg     DECIMAL(3,2)   NULL,
   rating_count   INT UNSIGNED   NOT NULL DEFAULT 0,
@@ -97,6 +100,33 @@ CREATE TABLE riders (
   lng         DECIMAL(9,6)  NOT NULL,
   created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (rider_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Login accounts for the web app. One role per account; the link column that
+-- matches the role points at the person/restaurant (CHECK enforces it).
+-- FKs use the default RESTRICT because MySQL forbids CHECKs on columns that
+-- have a cascading FK action.
+CREATE TABLE users (
+  user_id        INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  email          VARCHAR(255)  NOT NULL,
+  password_hash  CHAR(60)      NOT NULL,                  -- bcrypt hash, never the password
+  role           ENUM('customer','owner','rider','admin') NOT NULL,
+  customer_id    INT UNSIGNED  NULL,
+  restaurant_id  INT UNSIGNED  NULL,
+  rider_id       INT UNSIGNED  NULL,
+  created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_customer (customer_id),
+  UNIQUE KEY uq_users_rider (rider_id),
+  CONSTRAINT fk_users_customer   FOREIGN KEY (customer_id)   REFERENCES customers (customer_id),
+  CONSTRAINT fk_users_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (restaurant_id),
+  CONSTRAINT fk_users_rider      FOREIGN KEY (rider_id)      REFERENCES riders (rider_id),
+  CONSTRAINT chk_users_role_link CHECK (
+       (role = 'customer' AND customer_id IS NOT NULL AND restaurant_id IS NULL AND rider_id IS NULL)
+    OR (role = 'owner'    AND restaurant_id IS NOT NULL AND customer_id IS NULL AND rider_id IS NULL)
+    OR (role = 'rider'    AND rider_id IS NOT NULL AND customer_id IS NULL AND restaurant_id IS NULL)
+    OR (role = 'admin'    AND customer_id IS NULL AND restaurant_id IS NULL AND rider_id IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Menu items belong to exactly one restaurant.
@@ -142,7 +172,8 @@ CREATE TABLE promotions (
 -- Orders. Money columns are a snapshot taken when the order is placed, so
 -- later menu price changes do not rewrite history.
 -- Lifecycle (enforced by trigger):
---   placed -> confirmed -> preparing -> picked_up -> delivered
+--   placed -> confirmed -> preparing -> ready -> picked_up -> delivered
+--   ('confirmed' is shown as "accepted" in the owner UI/API)
 --   placed / confirmed / preparing -> cancelled
 CREATE TABLE orders (
   order_id           INT UNSIGNED   NOT NULL AUTO_INCREMENT,
@@ -151,14 +182,15 @@ CREATE TABLE orders (
   address_id         INT UNSIGNED   NOT NULL,
   rider_id           INT UNSIGNED   NULL,
   promo_id           INT UNSIGNED   NULL,
-  status             ENUM('placed','confirmed','preparing','picked_up','delivered','cancelled')
+  status             ENUM('placed','confirmed','preparing','ready','picked_up','delivered','cancelled')
                                     NOT NULL DEFAULT 'placed',
   subtotal           DECIMAL(10,2)  NOT NULL,
   discount           DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
   delivery_fee       DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
   total              DECIMAL(10,2)  NOT NULL,
   distance_km        DECIMAL(5,2)   NOT NULL,
-  estimated_minutes  SMALLINT UNSIGNED NOT NULL,
+  estimated_minutes  SMALLINT UNSIGNED NOT NULL,                 -- simple formula at order time
+  predicted_minutes  SMALLINT UNSIGNED NULL,                     -- ML model prediction (API / backfill)
   actual_minutes     SMALLINT UNSIGNED NULL,
   placed_at          DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
   delivered_at       DATETIME       NULL,
@@ -193,8 +225,8 @@ CREATE TABLE order_items (
 CREATE TABLE order_status_history (
   history_id  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   order_id    INT UNSIGNED    NOT NULL,
-  old_status  ENUM('placed','confirmed','preparing','picked_up','delivered','cancelled') NULL,
-  new_status  ENUM('placed','confirmed','preparing','picked_up','delivered','cancelled') NOT NULL,
+  old_status  ENUM('placed','confirmed','preparing','ready','picked_up','delivered','cancelled') NULL,
+  new_status  ENUM('placed','confirmed','preparing','ready','picked_up','delivered','cancelled') NOT NULL,
   changed_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (history_id),
   CONSTRAINT fk_history_order FOREIGN KEY (order_id) REFERENCES orders (order_id) ON DELETE CASCADE
@@ -226,4 +258,18 @@ CREATE TABLE reviews (
   UNIQUE KEY uq_reviews_order (order_id),
   CONSTRAINT fk_reviews_order FOREIGN KEY (order_id) REFERENCES orders (order_id) ON DELETE CASCADE,
   CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- "People also ordered": item -> associated item rules mined by ml/fbt.py
+-- (apriori). PK (item_id, associated_item_id) also serves the lookup
+-- "rules for the items in my cart".
+CREATE TABLE item_association (
+  item_id             INT UNSIGNED   NOT NULL,
+  associated_item_id  INT UNSIGNED   NOT NULL,
+  support             DECIMAL(8,6)   NOT NULL,
+  confidence          DECIMAL(8,6)   NOT NULL,
+  lift                DECIMAL(10,4)  NOT NULL,
+  PRIMARY KEY (item_id, associated_item_id),
+  CONSTRAINT fk_assoc_item       FOREIGN KEY (item_id)            REFERENCES menu_items (item_id) ON DELETE CASCADE,
+  CONSTRAINT fk_assoc_associated FOREIGN KEY (associated_item_id) REFERENCES menu_items (item_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

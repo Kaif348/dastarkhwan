@@ -8,7 +8,7 @@
 -- the rules always apply there.
 --
 -- Order lifecycle enforced here:
---   placed -> confirmed -> preparing -> picked_up -> delivered
+--   placed -> confirmed -> preparing -> ready -> picked_up -> delivered
 --   placed | confirmed | preparing   -> cancelled
 --   delivered / cancelled are final.
 -- =============================================================================
@@ -50,7 +50,8 @@ BEGIN
     -- Step 1: allow only the arrows of the state machine.
     IF NOT (   (OLD.status = 'placed'    AND NEW.status IN ('confirmed', 'cancelled'))
             OR (OLD.status = 'confirmed' AND NEW.status IN ('preparing', 'cancelled'))
-            OR (OLD.status = 'preparing' AND NEW.status IN ('picked_up', 'cancelled'))
+            OR (OLD.status = 'preparing' AND NEW.status IN ('ready', 'cancelled'))
+            OR (OLD.status = 'ready'     AND NEW.status = 'picked_up')
             OR (OLD.status = 'picked_up' AND NEW.status = 'delivered')) THEN
       SET v_msg = CONCAT('Illegal status change: ', OLD.status, ' -> ', NEW.status);
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;

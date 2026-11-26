@@ -48,6 +48,80 @@ BEGIN
 END $$
 
 -- -----------------------------------------------------------------------------
+-- check_promo: apply every promo-code rule for a cart subtotal at a restaurant.
+-- Returns the promo id and the discount, or SIGNALs a readable reason.
+-- Used by place_order (inside its transaction) and by the API endpoint
+-- POST /api/promos/validate (on its own), so the rules exist in ONE place.
+-- Read-only: it does NOT consume a use; place_order does that.
+-- -----------------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS check_promo $$
+CREATE PROCEDURE check_promo(
+  IN  p_code           VARCHAR(30),
+  IN  p_restaurant_id  INT UNSIGNED,
+  IN  p_subtotal       DECIMAL(10,2),
+  OUT p_promo_id       INT UNSIGNED,
+  OUT p_discount       DECIMAL(10,2))
+BEGIN
+  DECLARE v_msg      VARCHAR(128);
+  DECLARE v_id       INT UNSIGNED;
+  DECLARE v_rest     INT UNSIGNED;
+  DECLARE v_type     VARCHAR(10);
+  DECLARE v_value    DECIMAL(10,2);
+  DECLARE v_max      DECIMAL(10,2);
+  DECLARE v_min      DECIMAL(10,2);
+  DECLARE v_from     DATETIME;
+  DECLARE v_to       DATETIME;
+  DECLARE v_limit    INT UNSIGNED;
+  DECLARE v_used     INT UNSIGNED;
+  DECLARE v_active   BOOLEAN;
+
+  SET p_promo_id = NULL, p_discount = 0.00;
+
+  -- 1. read the promo row and lock it (FOR UPDATE). In a transaction the lock
+  --    lasts until COMMIT; in autocommit mode it ends with this statement.
+  SELECT promo_id, restaurant_id, discount_type, discount_value, max_discount, min_order,
+         valid_from, valid_to, usage_limit, times_used, is_active
+    INTO v_id, v_rest, v_type, v_value, v_max, v_min, v_from, v_to, v_limit, v_used, v_active
+    FROM promotions WHERE code = p_code
+     FOR UPDATE;
+
+  -- 2. each rule gives its own message so the user knows what went wrong.
+  IF v_id IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code not found';
+  END IF;
+  IF NOT v_active THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code is not active';
+  END IF;
+  IF NOW() < v_from THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code is not valid yet';
+  END IF;
+  IF NOW() >= v_to THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code has expired';
+  END IF;
+  IF v_rest IS NOT NULL AND v_rest <> p_restaurant_id THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code is not valid at this restaurant';
+  END IF;
+  IF v_limit IS NOT NULL AND v_used >= v_limit THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code usage limit reached';
+  END IF;
+  IF p_subtotal < v_min THEN
+    SET v_msg = CONCAT('Subtotal ', p_subtotal, ' is below the promo minimum of ', v_min);
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
+  END IF;
+
+  -- 3. discount: percent is capped by max_discount; flat never exceeds the subtotal.
+  IF v_type = 'percent' THEN
+    SET p_discount = ROUND(p_subtotal * v_value / 100, 2);
+    IF v_max IS NOT NULL THEN
+      SET p_discount = LEAST(p_discount, v_max);
+    END IF;
+  ELSE
+    SET p_discount = LEAST(v_value, p_subtotal);
+  END IF;
+  SET p_promo_id = v_id;
+END $$
+
+-- -----------------------------------------------------------------------------
 -- place_order: validate and create an order atomically.
 --
 --   CALL place_order(customer_id, restaurant_id, address_id,
@@ -83,16 +157,6 @@ BEGIN
   DECLARE v_subtotal   DECIMAL(10,2);
   DECLARE v_discount   DECIMAL(10,2) DEFAULT 0.00;
   DECLARE v_promo_id   INT UNSIGNED DEFAULT NULL;
-  DECLARE v_p_rest     INT UNSIGNED;
-  DECLARE v_p_type     VARCHAR(10);
-  DECLARE v_p_value    DECIMAL(10,2);
-  DECLARE v_p_max      DECIMAL(10,2);
-  DECLARE v_p_min      DECIMAL(10,2);
-  DECLARE v_p_from     DATETIME;
-  DECLARE v_p_to       DATETIME;
-  DECLARE v_p_limit    INT UNSIGNED;
-  DECLARE v_p_used     INT UNSIGNED;
-  DECLARE v_p_active   BOOLEAN;
   DECLARE v_km         DECIMAL(6,2);
   DECLARE v_fee        DECIMAL(10,2);
   DECLARE v_total      DECIMAL(10,2);
@@ -189,50 +253,13 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
-  -- Step 9: optional promo code.
+  -- Step 9: optional promo code. check_promo applies every promo rule (and
+  -- SIGNALs the reason if one fails). It locks the promo row FOR UPDATE; we are
+  -- inside our transaction, so the lock is held until COMMIT/ROLLBACK and two
+  -- customers cannot both take the last allowed use.
   IF p_promo_code IS NOT NULL AND p_promo_code <> '' THEN
-    -- 9a. FOR UPDATE locks the promo row until COMMIT/ROLLBACK, so two customers
-    --     cannot both take the last allowed use (the second one waits, then
-    --     sees the updated times_used).
-    SELECT promo_id, restaurant_id, discount_type, discount_value, max_discount, min_order,
-           valid_from, valid_to, usage_limit, times_used, is_active
-      INTO v_promo_id, v_p_rest, v_p_type, v_p_value, v_p_max, v_p_min,
-           v_p_from, v_p_to, v_p_limit, v_p_used, v_p_active
-      FROM promotions WHERE code = p_promo_code
-       FOR UPDATE;
-    -- 9b. each rule gives its own message so the user knows what went wrong.
-    IF v_promo_id IS NULL THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code not found';
-    END IF;
-    IF NOT v_p_active THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code is not active';
-    END IF;
-    IF v_now < v_p_from THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code is not valid yet';
-    END IF;
-    IF v_now >= v_p_to THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code has expired';
-    END IF;
-    IF v_p_rest IS NOT NULL AND v_p_rest <> p_restaurant_id THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code is not valid at this restaurant';
-    END IF;
-    IF v_p_limit IS NOT NULL AND v_p_used >= v_p_limit THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Promo code usage limit reached';
-    END IF;
-    IF v_subtotal < v_p_min THEN
-      SET v_msg = CONCAT('Subtotal ', v_subtotal, ' is below the promo minimum of ', v_p_min);
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
-    END IF;
-    -- 9c. compute the discount (percent is capped by max_discount; flat never exceeds subtotal).
-    IF v_p_type = 'percent' THEN
-      SET v_discount = ROUND(v_subtotal * v_p_value / 100, 2);
-      IF v_p_max IS NOT NULL THEN
-        SET v_discount = LEAST(v_discount, v_p_max);
-      END IF;
-    ELSE
-      SET v_discount = LEAST(v_p_value, v_subtotal);
-    END IF;
-    -- 9d. consume one use (row is still locked by 9a).
+    CALL check_promo(p_promo_code, p_restaurant_id, v_subtotal, v_promo_id, v_discount);
+    -- consume one use (row still locked by check_promo).
     UPDATE promotions SET times_used = times_used + 1 WHERE promo_id = v_promo_id;
   END IF;
 
@@ -330,8 +357,8 @@ BEGIN
     SET v_msg = CONCAT('Order ', p_order_id, ' already has rider ', v_has_rider);
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
-  IF v_status NOT IN ('confirmed', 'preparing') THEN
-    SET v_msg = CONCAT('Order must be confirmed or preparing to assign a rider (it is ', v_status, ')');
+  IF v_status NOT IN ('confirmed', 'preparing', 'ready') THEN
+    SET v_msg = CONCAT('Order must be confirmed, preparing or ready to assign a rider (it is ', v_status, ')');
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 

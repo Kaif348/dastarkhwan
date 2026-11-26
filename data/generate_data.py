@@ -263,7 +263,8 @@ def generate(n_orders: int):
         rest_info[rid] = {"lat": lat, "lng": lng, "opens": opens, "closes": closes,
                           "min": min_cents, "menu": menu,
                           "pop": 1.0 / ranks[rid - 1] ** 0.85,          # R3 Zipf popularity
-                          "quality": rng.gauss(0, 0.3)}                 # affects ratings
+                          "quality": rng.gauss(0, 0.3),                 # affects ratings
+                          "prep_offset": rng.gauss(0, 3)}               # some kitchens are slower
     # A few restaurants have closed down (history stays).
     for rid in range(N_RESTAURANTS - 2, N_RESTAURANTS + 1):
         r = list(restaurants[rid - 1]); r[9] = False; restaurants[rid - 1] = tuple(r)
@@ -377,8 +378,9 @@ def generate(n_orders: int):
         # lifecycle timings (R7)
         confirm_s = rng.randint(40, 240)
         prep_start_s = confirm_s + rng.randint(30, 180)
-        prep_min = max(6, rng.gauss(14, 4) + (6 if peak else 0) + (2 if weekend else 0))
-        pickup_s = max(prep_start_s + 120, int((prep_min + max(0, rng.gauss(3, 1.5))) * 60))
+        prep_min = max(6, rng.gauss(14, 4) + ri["prep_offset"] + (6 if peak else 0) + (2 if weekend else 0))
+        ready_s = max(prep_start_s + 60, int(prep_min * 60))           # food is ready
+        pickup_s = max(ready_s + 30, int((prep_min + max(0, rng.gauss(3, 1.5))) * 60))  # rider collects
         travel_min = max(2, km * 3.0 * rng.gauss(1, 0.15) + rng.gauss(2, 1))
         if rng.random() < 0.05:
             travel_min += rng.expovariate(1 / 15)          # traffic / lost rider tail
@@ -409,7 +411,8 @@ def generate(n_orders: int):
             actual = deliver_s // 60                         # = TIMESTAMPDIFF(MINUTE, ...)
             status_rows += [(oid, "placed", "confirmed", t0 + timedelta(seconds=confirm_s)),
                             (oid, "confirmed", "preparing", t0 + timedelta(seconds=prep_start_s)),
-                            (oid, "preparing", "picked_up", t0 + timedelta(seconds=pickup_s)),
+                            (oid, "preparing", "ready", t0 + timedelta(seconds=ready_s)),
+                            (oid, "ready", "picked_up", t0 + timedelta(seconds=pickup_s)),
                             (oid, "picked_up", "delivered", delivered_at)]
             orders.append((oid, cid, rid, aid, rider, None if promo_idx is None else promo_idx + 1,
                            "delivered", money(subtotal), money(discount), money(fee), money(total),
@@ -475,7 +478,9 @@ def load(tables: dict):
             # Empty everything so the script is re-runnable. FK checks are off ONLY
             # for TRUNCATE (MySQL refuses to truncate a referenced table otherwise).
             cur.execute("SET FOREIGN_KEY_CHECKS = 0")
-            for t in reversed(LOAD_ORDER):
+            # users (demo logins) and item_association (ML rules) are rebuilt by
+            # server/seed_demo_users.js and ml/fbt.py after a reload.
+            for t in ["item_association", "users"] + list(reversed(LOAD_ORDER)):
                 cur.execute(f"TRUNCATE TABLE {t}")
             cur.execute("SET FOREIGN_KEY_CHECKS = 1")      # inserts below ARE FK-checked
 
@@ -495,6 +500,15 @@ def load(tables: dict):
                         FROM reviews v JOIN orders o ON o.order_id = v.order_id
                        GROUP BY o.restaurant_id) x ON x.restaurant_id = r.restaurant_id
                    SET r.rating_avg = x.a, r.rating_count = x.c""")
+            # Typical kitchen time per restaurant = average minutes from placed to ready.
+            cur.execute("""
+                UPDATE restaurants r
+                JOIN (SELECT o.restaurant_id,
+                             ROUND(AVG(TIMESTAMPDIFF(SECOND, o.placed_at, h.changed_at)) / 60) AS m
+                        FROM orders o
+                        JOIN order_status_history h ON h.order_id = o.order_id AND h.new_status = 'ready'
+                       GROUP BY o.restaurant_id) x ON x.restaurant_id = r.restaurant_id
+                   SET r.avg_prep_minutes = x.m""")
             cur.execute("SET @loading_history = NULL")
         conn.commit()
 

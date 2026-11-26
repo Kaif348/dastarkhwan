@@ -288,3 +288,72 @@ background thread, and prints PASS/FAIL for each scenario.
 their statements one after the other in the same session, inside the same transaction, so
 they could never block each other and nothing would be tested. A MySQL connection also
 can't be used by two threads at once.
+
+---
+
+## S4 — Express API (`server/`)
+
+**What:** A REST API (Express 5, mysql2 promise pool, JWT, bcrypt, dotenv, cors) with
+24 endpoints for customers, owners and riders, a seed script for 4 demo logins, and a
+smoke test that calls every endpoint (68/68 pass, `docs/api_smoke_output.txt`).
+
+**Schema additions this slice needed** (logged in DECISIONS.md D4):
+- `users` table for logins (bcrypt hash + role + link to customer/restaurant/rider)
+- `orders.predicted_minutes`
+- `restaurants.avg_prep_minutes`
+- `item_association` table
+- a `ready` status between preparing and picked_up
+
+**Why:** The API is a thin layer. All the business rules stay in the database
+(`place_order`, `assign_rider`, triggers), so the server mainly authenticates,
+authorises, passes parameters, and translates DB errors into HTTP responses.
+
+**How:**
+1. **Connection pool** (`src/db.js`): 10 reusable connections, because opening a
+   MySQL connection per request is slow.
+   - `dateStrings` returns DATETIMEs as text, with no time-zone shifting.
+   - `decimalNumbers` returns DECIMAL as a number.
+2. **Parameterized queries everywhere** (`?` placeholders). The driver escapes the
+   values, so user input can't change the SQL (no SQL injection). Arrays expand
+   for `IN (?)`.
+3. **Auth:**
+   - `register` creates the customer, address and user in **one transaction**.
+   - Passwords are stored as **bcrypt** hashes (salted and slow on purpose).
+   - `login` compares the hash and returns a **JWT** signed with `JWT_SECRET`, holding
+     role and ids and valid for 8 h. Wrong email and wrong password get the same
+     message, so the API doesn't reveal which emails exist.
+4. **Middleware:** `authenticate` checks the `Bearer` token (401 if missing or invalid).
+   `requireRole('owner')` returns 403 for other roles. Owner and rider queries are
+   always scoped to the id inside the signed token, so they can't touch other
+   restaurants or riders.
+5. **Error mapping** (`src/errors.js`):
+   - `SIGNAL SQLSTATE '45000'` → **400** with the procedure's own message
+   - duplicate entry → 409
+   - FK still referenced → 409
+   - CHECK violation → 400
+   - anything else → 500, logged on the server
+6. **POST /api/orders:**
+   - `CALL place_order(..., @oid)`, then `SELECT @oid` **on the same pooled connection**,
+     because `@oid` is a session variable.
+   - Then build the ETA features, ask the ML service, and store `predicted_minutes`.
+7. **Owner status change:** `accepted` (UI word) = `confirmed` (DB status). After
+   updating, if the order has no rider, call `assign_rider`. "No rider available" is
+   not an error: the order keeps `rider_id = NULL`, and the next status change retries.
+8. **ETA service** (`src/services/eta.js`): calls `ETA_SERVICE_URL/predict` with a 1.5 s
+   timeout. Any failure falls back to `avg_prep_minutes + 4 × distance_km`.
+9. **Promo validation** calls the new `check_promo` procedure, which `place_order` also
+   uses, so the checkout preview and the real order apply identical rules.
+10. **Smoke test** starts the app in-process on a random port, checks each status code,
+    and deletes everything it created.
+
+**Examiner Q:** *Why run `CALL place_order` and `SELECT @oid` on one connection from `withConnection` instead of two `pool.query` calls?*
+**A:** `@oid` is a **user variable**, and user variables belong to one session. The
+pool may hand each `pool.query` a different connection, so the second call could read
+another session's `@oid` (or NULL). Borrowing one connection for both statements
+guarantees they run in the same session. The same applies to `assign_rider`'s `@rid`.
+
+**Examiner Q2:** *Where is the authorisation for "owner can only see their own orders"?*
+**A:** The owner's `restaurant_id` comes from the **signed JWT**, not from the request,
+and every owner query has `WHERE restaurant_id = ?` with that value. Changing the URL
+or body can't reach another restaurant. Asking for another restaurant's order returns
+404, so the API doesn't even confirm it exists.

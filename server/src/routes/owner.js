@@ -1,0 +1,131 @@
+// /api/owner/... : restaurant owners manage incoming orders and their menu.
+// Every query is scoped to req.user.restaurant_id (from the signed token), so
+// an owner can never touch another restaurant's data.
+const express = require('express');
+const { query } = require('../db');
+const { HttpError, requireFields, toId } = require('../errors');
+const { authenticate, requireRole } = require('../middleware/auth');
+const { tryAssignRider, setStatus } = require('../services/orderFlow');
+const { loadOrder } = require('./orders');
+
+const router = express.Router();
+router.use(authenticate, requireRole('owner'));
+
+const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'picked_up'];
+
+// GET /api/owner/orders?scope=active|all
+router.get('/orders', async (req, res) => {
+  const all = req.query.scope === 'all';
+  const rows = await query(
+    `SELECT o.order_id, o.status, o.total, o.placed_at, o.rider_id, rd.full_name AS rider_name,
+            o.estimated_minutes, o.predicted_minutes,
+            c.full_name AS customer_name, a.area AS address_area,
+            (SELECT GROUP_CONCAT(CONCAT(oi.quantity, 'x ', m.name) ORDER BY m.name SEPARATOR ', ')
+               FROM order_items oi JOIN menu_items m ON m.item_id = oi.item_id
+              WHERE oi.order_id = o.order_id) AS items_summary
+       FROM orders o
+       JOIN customers c ON c.customer_id = o.customer_id
+       JOIN addresses a ON a.address_id = o.address_id
+       LEFT JOIN riders rd ON rd.rider_id = o.rider_id
+      WHERE o.restaurant_id = ?
+        AND (? OR o.status IN (?))
+      ORDER BY o.placed_at DESC
+      LIMIT 100`,
+    [req.user.restaurant_id, all, ACTIVE]
+  );
+  res.json(rows);
+});
+
+// PATCH /api/owner/orders/:id/status  body: { status: accepted|preparing|ready|cancelled }
+// 'accepted' is the UI word for the database status 'confirmed'.
+const OWNER_STATUS = { accepted: 'confirmed', confirmed: 'confirmed', preparing: 'preparing', ready: 'ready', cancelled: 'cancelled' };
+
+router.patch('/orders/:id/status', async (req, res) => {
+  const id = toId(req.params.id);
+  requireFields(req.body, ['status']);
+  const status = OWNER_STATUS[req.body.status];
+  if (!status) throw new HttpError(400, 'status must be accepted, preparing, ready or cancelled');
+
+  const [order] = await query('SELECT order_id, rider_id FROM orders WHERE order_id = ? AND restaurant_id = ?',
+    [id, req.user.restaurant_id]);
+  if (!order) throw new HttpError(404, 'Order not found');
+
+  await setStatus(id, status);                     // trigger validates the transition
+
+  // Accepted (or later) and still no rider -> try to assign one now.
+  let rider = { rider_id: order.rider_id, note: null };
+  if (['confirmed', 'preparing', 'ready'].includes(status) && order.rider_id === null) {
+    rider = await tryAssignRider(id);
+  }
+  const updated = await loadOrder(id);
+  res.json({ order: updated, rider_assigned: updated.rider_id !== null, note: rider.note });
+});
+
+// ---- menu items CRUD -------------------------------------------------------
+const CATEGORIES = ['main', 'side', 'drink', 'dessert'];
+
+function validateItem(b, partial = false) {
+  if (!partial) requireFields(b, ['name', 'category', 'price']);
+  if (b.category !== undefined && !CATEGORIES.includes(b.category)) {
+    throw new HttpError(400, `category must be one of ${CATEGORIES.join(', ')}`);
+  }
+  if (b.price !== undefined && !(Number(b.price) > 0)) throw new HttpError(400, 'price must be > 0');
+}
+
+// GET /api/owner/menu-items
+router.get('/menu-items', async (req, res) => {
+  const rows = await query(
+    `SELECT item_id, name, category, price, is_available FROM menu_items
+      WHERE restaurant_id = ? ORDER BY FIELD(category, 'main', 'side', 'drink', 'dessert'), name`,
+    [req.user.restaurant_id]
+  );
+  res.json(rows.map((m) => ({ ...m, is_available: Boolean(m.is_available) })));
+});
+
+// POST /api/owner/menu-items  body: { name, category, price, is_available? }
+router.post('/menu-items', async (req, res) => {
+  validateItem(req.body);
+  const r = await query(
+    'INSERT INTO menu_items (restaurant_id, name, category, price, is_available) VALUES (?, ?, ?, ?, ?)',
+    [req.user.restaurant_id, req.body.name, req.body.category, Number(req.body.price), req.body.is_available !== false]
+  );
+  res.status(201).json({ item_id: r.insertId, ...req.body });
+});
+
+// PUT /api/owner/menu-items/:id  body: any of { name, category, price, is_available }
+// COALESCE(?, col) keeps the old value for fields not sent.
+router.put('/menu-items/:id', async (req, res) => {
+  const id = toId(req.params.id);
+  validateItem(req.body, true);
+  const b = req.body;
+  const r = await query(
+    `UPDATE menu_items
+        SET name = COALESCE(?, name), category = COALESCE(?, category),
+            price = COALESCE(?, price), is_available = COALESCE(?, is_available)
+      WHERE item_id = ? AND restaurant_id = ?`,
+    [b.name ?? null, b.category ?? null, b.price ?? null,
+     b.is_available === undefined ? null : Boolean(b.is_available), id, req.user.restaurant_id]
+  );
+  if (r.affectedRows === 0) throw new HttpError(404, 'Menu item not found');
+  const [item] = await query('SELECT item_id, name, category, price, is_available FROM menu_items WHERE item_id = ?', [id]);
+  res.json({ ...item, is_available: Boolean(item.is_available) });
+});
+
+// DELETE /api/owner/menu-items/:id
+// Items that appear in past orders cannot be deleted (FK from order_items):
+// the error handler turns that into 409, and the owner should mark it unavailable.
+router.delete('/menu-items/:id', async (req, res) => {
+  const id = toId(req.params.id);
+  try {
+    const r = await query('DELETE FROM menu_items WHERE item_id = ? AND restaurant_id = ?', [id, req.user.restaurant_id]);
+    if (r.affectedRows === 0) throw new HttpError(404, 'Menu item not found');
+  } catch (err) {
+    if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+      throw new HttpError(409, 'Item appears in past orders; mark it unavailable instead');
+    }
+    throw err;
+  }
+  res.status(204).end();
+});
+
+module.exports = router;
