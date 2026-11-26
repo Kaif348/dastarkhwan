@@ -1,50 +1,93 @@
 # Progress
 
-_Updated after every slice. Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Choices: [DECISIONS.md](DECISIONS.md)._
+_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D27)._
 
-## Done
-- S0–S3: schema, seeded data, procedures, triggers, SQL tests (place_order 16/16, triggers 46/46).
-- A: concurrency demo `python db/tests/concurrency_demo.py`, both scenarios PASS ([output](concurrency_demo_output.txt)).
-- B (S4): Express API, 24 endpoints, demo users seeded, smoke test 68/68 ([output](api_smoke_output.txt)).
-  Schema extended (users, predicted_minutes, avg_prep_minutes, item_association, `ready` status; see D4–D8).
+## Done (all slices A–H)
+| Slice | Result | Evidence |
+|---|---|---|
+| S0–S3 | schema, seeded data, procedures, triggers | place_order **16/16**, triggers **46/46** |
+| A | two-session concurrency demo | **2/2 PASS**: [concurrency_demo_output.txt](concurrency_demo_output.txt) |
+| B (S4) | Express API: 33 route handlers incl. admin; demo users | smoke **81/81**: [api_smoke_output.txt](api_smoke_output.txt) |
+| C (S5) | React customer flow | `npm run build` OK |
+| D (S6) | owner + rider pages; **E2E checkpoint** | E2E **26/26 PASS**: [e2e_output.txt](e2e_output.txt); render check **13/13**: [ui_render_check.txt](ui_render_check.txt) |
+| E (S7) | 8 views, 4 roles, 12 demo queries, admin API + Recharts dashboard + promos | roles **16/16**: [roles_test_output.txt](roles_test_output.txt); [queries_output.txt](queries_output.txt) |
+| F (S8) | apriori "people also ordered" | **6,025 rules**: [fbt_output.txt](fbt_output.txt) |
+| G (S9) | ETA model + FastAPI | GBR **MAE 4.40 min** vs formula 8.01: [ml_results.md](ml_results.md) |
+| H (S10) | performance, normalization, ER, viva notes, README | Q4 **~150× faster** with indexes: [performance.md](performance.md) |
 
-- C (S5): React customer pages (login/register, restaurants + filters, menu + cart + recommendations + ETA, checkout, my orders, tracking with 5 s polling). `npm run build` OK.
-
-- D (S6): owner dashboard (Accept/Preparing/Ready), owner menu CRUD, rider jobs (Picked up/Delivered).
-  **E2E checkpoint PASS 26/26** ([output](e2e_output.txt)); `npm run build` OK; headless-Chrome render check 12/12.
-
-- E (S7): 8 views, 4 roles + test users (role test 16/16, [output](roles_test_output.txt)), 12 demo queries ([output](queries_output.txt)),
-  admin API (smoke now **81/81**), admin dashboard with Recharts + promo management. Render check 13/13 ([output](ui_render_check.txt)).
-
-- F (S8): `ml/fbt.py` apriori per restaurant: 6,025 rules in item_association ([output](fbt_output.txt)); recommendations endpoint now returns suggestions.
-
-- G (S9): ETA model: GradientBoosting **MAE 4.40 min** (R² 0.68) vs formula 8.01, LinearRegression 5.00 ([ml_results.md](ml_results.md)).
-  FastAPI `/predict` on :8001; Express uses it (smoke shows `via ml`) and falls back when it is down (tested).
+Final full check: `python rebuild_all.py --test` rebuilt everything from an empty schema
+and passed all 15 steps. Then, with all three services running, the render check
+passed 13/13, and the menu page showed "Delivery ~24 min (ML model)".
 
 ## In progress
-- H (S10): docs (performance, normalization, ER diagram, viva notes, README)
+- nothing
 
 ## Remaining
-- (none after S10)
+- nothing required by the brief. Optional: export `docs/er_diagram.md` to PNG (paste it into https://mermaid.live).
 
 ## Known issues
-- Role ASSIGNMENT (`db/roles_assign.sql`) needs ROLE_ADMIN: ERROR 1227 as fooddb_app. Run `db/admin_once.sql` once as a MySQL admin. Until then `test_roles.py` applies the same grants directly (D16); all 16 role checks pass either way.
+1. **Role assignment needs ROLE_ADMIN.** `db/roles_assign.sql` fails as `fooddb_app` with
+   `ERROR 1227 (42000): Access denied; you need (at least one of) the WITH ADMIN, ROLE_ADMIN, SUPER privilege(s)`.
+   Fix (one-time, as a MySQL admin): `mysql -u root -p < db/admin_once.sql`, then `python db/tests/test_roles.py`.
+   Until then the test applies the identical GRANTs directly to the test users (D16), and all 16 checks pass.
+2. `SHOW GRANTS FOR <role>` is not available to `fooddb_app` (needs `mysql.user`). The role test prints each test user's own grants instead (D17).
+3. Re-running `data/generate_data.py` empties `users` and `item_association`. Run `rebuild_all.py`, or afterwards `npm run seed` (server/) + `python ml/fbt.py` + `python ml/train_eta.py` (D23).
+4. Each E2E run leaves one real, completed order (0-minute delivery, because it is instant). Such orders are excluded from ML training (D26).
 
-## How to run (so far)
+## How to run (summary)
 ```
-mysql --defaults-extra-file=db/local.cnf < db/schema.sql
-python data/generate_data.py
-mysql --defaults-extra-file=db/local.cnf < db/procedures.sql
-mysql --defaults-extra-file=db/local.cnf < db/triggers.sql
-mysql --defaults-extra-file=db/local.cnf < db/views.sql
-python db/tests/test_roles.py                              # creates roles + test users, runs allowed/denied checks
-cd server && npm install && npm run seed && npm start      # API on :3000
-npm run test:smoke                                         # (in server/)
-npm run test:e2e                                           # (in server/) E2E checkpoint
-cd client && npm install && npm run dev                    # UI on http://localhost:5173
-python -m pip install -r ml/requirements.txt
-python ml/fbt.py                                           # fills item_association
-python ml/train_eta.py                                      # trains + saves ml/models/eta_model.joblib
-python -m uvicorn main:app --app-dir ml/eta_service --port 8001   # ETA service
-python db/tests/concurrency_demo.py
+python rebuild_all.py --test                                       # rebuild + all tests
+python -m uvicorn main:app --app-dir ml/eta_service --port 8001     # terminal 1: ML service
+cd server && npm start                                             # terminal 2: API :3000
+cd client && npm run dev                                           # terminal 3: UI  :5173
 ```
+
+---
+
+## When you return
+
+### 1. Check the database (10 s)
+```
+Get-Service MySQL84                                   # Status should be "Running"
+cmd /c "mysql --defaults-extra-file=db\local.cnf food_delivery -e ""SELECT COUNT(*) AS orders FROM orders; SELECT COUNT(*) AS rules FROM item_association; SELECT email, role FROM users;"""
+```
+Expect about 100,000 orders, 6,025 rules and 4 demo users. If anything is missing: `python rebuild_all.py`.
+
+### 2. Start everything (three PowerShell terminals)
+```
+# Terminal 1 - ML ETA service
+cd c:\Users\kaifu\Projects\food-delivery
+python -m uvicorn main:app --app-dir ml/eta_service --port 8001
+
+# Terminal 2 - API
+cd c:\Users\kaifu\Projects\food-delivery\server
+npm start
+
+# Terminal 3 - web app
+cd c:\Users\kaifu\Projects\food-delivery\client
+npm run dev
+```
+Open **http://localhost:5173**. (`ml/models/eta_model.joblib` exists now. If it's ever missing, run `python ml/train_eta.py`.)
+
+### 3. Demo logins (password `Demo@123`; the login page has one-click buttons)
+`customer@demo.test` · `owner@demo.test` · `rider@demo.test` · `admin@demo.test`
+
+### 4. Five-minute demo script
+Use two browser windows: a normal one and a private one, so you can be logged in as two roles at once.
+
+| Time | Who | Do | Say (what it proves) |
+|---|---|---|---|
+| 0:00 | guest | Restaurants page: filter Area + Cuisine, search "Spence" | Parameterized filters, `fn_is_open` computed live |
+| 0:30 | customer | Open **Spence's Burger Co.** Add Cheeseburger. The **"People also ordered"** box suggests Fries (≈65%) | Apriori rules from 94k baskets (`item_association`) |
+| 1:00 | customer | Note "Delivery ~N min (**ML model**)". Stop terminal 1 and refresh: it now says "estimate". Restart terminal 1 | FastAPI model with a safe fallback (MAE 4.4 vs 8.0 min) |
+| 1:30 | customer | Checkout: promo `SAVE5` → "Promo code has expired". `WELCOME10` → −10%. Pay with cash, Place order | `check_promo` / `place_order` SIGNAL messages reach the UI unchanged |
+| 2:00 | owner (private window) | Orders page: the new order appears (5 s polling). Click **Accept** → "Rider … assigned" | `assign_rider` (row locks + SKIP LOCKED) |
+| 2:30 | customer | Tracking page: the timeline moves to Accepted, rider name shown | `order_status_history` written by trigger |
+| 2:45 | owner | **Preparing**, then **Ready** | trigger state machine (only legal next steps are offered) |
+| 3:00 | rider (log the owner out, log in as rider) | **Picked up**, then **Delivered** | trigger sets `delivered_at` and `actual_minutes`, frees the rider, cash → paid |
+| 3:30 | customer | Timeline complete. Leave a 5★ review | review triggers recompute `rating_avg` |
+| 4:00 | admin | Dashboard: KPI cards, revenue/day, orders/hour (lunch and dinner peaks), predicted vs actual, top restaurants. Promos: deactivate one | 8 views, window functions (RANK per area) |
+| 4:30 | terminal | `python db/tests/concurrency_demo.py` (35 s); meanwhile show `docs/performance.md` (Q4 27.9 ms → 0.18 ms) | concurrency and indexing evidence |
+
+Backup if something misbehaves: `python rebuild_all.py --test` reproduces everything and
+prints a pass/fail summary.
