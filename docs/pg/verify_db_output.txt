@@ -1,0 +1,36 @@
+Database: food_delivery on 127.0.0.1
+PostgreSQL 17.12
+
+PASS  tables: all 17 exist
+PASS  functions: all 7 exist
+PASS  triggers: all 7 exist
+PASS  views: all 9 exist
+PASS  roles: all 4 exist
+
+Row counts
+PASS    restaurants             -> 200
+PASS    riders                  -> 350
+PASS    users                   -> 8,003
+PASS    addresses               -> 12,049
+PASS    cuisine                 -> 11
+PASS    restaurant_cuisine      -> 330
+PASS    menu_category           -> 4
+PASS    menu_items              -> 2,571
+PASS    promotions              -> 27
+PASS    orders                  -> 100,004
+PASS    promo_redemption        -> 18,314
+PASS    order_items             -> 277,471
+PASS    order_status_history    -> 579,596
+PASS    payments                -> 100,004
+PASS    reviews                 -> 34,130
+PASS    item_association        -> 5,879
+      database size: 150 MB
+
+PASS  4 demo logins
+PASS  predict_eta (5 km, Saturday 20:00)  -> 40 min
+PASS  place_order writes order, item, payment and history  -> total Rs 2300
+PASS  assign_rider finds a rider  -> rider 297
+PASS  trigger rejects an illegal status change  -> Illegal status change: accepted -> delivered
+      (test order rolled back)
+
+DATABASE CHECK: PASS

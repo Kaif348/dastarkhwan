@@ -229,8 +229,10 @@ async function main() {
   await call('login ignores upper/lower case', 'POST', '/api/auth/login', { body: { email: 'Customer@Demo.Test', password: PW } });
   await call('promo code in lower case is accepted', 'POST', '/api/promos/validate', {
     token: cust, body: { code: 'welcome10', restaurant_id: rid, subtotal: 2000 }, note: (d) => `discount Rs ${d.discount}` });
+  // searched again here: the review above may have changed a rating in the first result
+  const low = await call('search in lower case', 'GET', `/api/restaurants?search=${encodeURIComponent(term.toLowerCase())}`, { note: (d) => `${d.length} rows` });
   const up = await call('search ignores upper/lower case', 'GET', `/api/restaurants?search=${encodeURIComponent(term.toUpperCase())}`, { note: (d) => `${d.length} rows` });
-  check('   same result as before', JSON.stringify(up.data) === JSON.stringify(sr.data));
+  check('   same result in both cases', up.data.length > 0 && JSON.stringify(up.data) === JSON.stringify(low.data));
   check('estimate uses the model in the database', placed.data?.eta_source === 'ml', placed.data?.eta_source);
   await call('delivery estimate without address_id (default address)', 'POST', '/api/delivery-estimate', {
     token: cust, body: { restaurant_id: rid }, note: (d) => `${d.minutes} min via ${d.source}` });

@@ -1,10 +1,10 @@
 Database: food_delivery on 127.0.0.1
 
 === Scenario 1: two DIFFERENT orders at the same time (SKIP LOCKED) ===
-  orders o1=100007 o2=100008 | riders Near=353 Far=354
+  orders o1=100127 o2=100128 | riders Near=421 Far=422
   A: assign_rider(o1) holding locks 15 s ... B starts 1 s later: assign_rider(o2)
-  Session A (backend 20996): rider 353 (Near)                                        took 15.03 s
-  Session B (backend 24128): rider 354 (Far)                                         took  0.02 s
+  Session A (backend 4916): rider 421 (Near)                                        took 15.02 s
+  Session B (backend 25636): rider 422 (Far)                                         took  0.02 s
   checks:
     [ok] A got the Near rider
     [ok] B got the Far rider (skipped A's locked row)
@@ -15,15 +15,15 @@ Database: food_delivery on 127.0.0.1
   Scenario 1: PASS
 
 === Scenario 2: the SAME order from both sessions (order row lock) ===
-  order o1=100009 | riders Near=355 Far=356
+  order o1=100129 | riders Near=423 Far=424
   A: assign_rider(o1) holding locks 15 s ... B starts 1 s later: assign_rider(o1)
-  Session A (backend 4352): rider 355 (Near)                                        took 15.04 s
-  Session B (backend 20964): ERROR P0001: Order 100009 already has rider 355         took 14.04 s
+  Session A (backend 13928): rider 423 (Near)                                        took 15.03 s
+  Session B (backend 3796): ERROR P0001: Order 100129 already has rider 423         took 14.03 s
   checks:
     [ok] A got the Near rider
     [ok] B failed with SQLSTATE P0001
     [ok] B's message says 'already has rider'
-    [ok] B was blocked until A committed (~14 s, was 14.04 s)
+    [ok] B was blocked until A committed (~14 s, was 14.03 s)
     [ok] DB: order has exactly the Near rider
     [ok] DB: Far rider untouched (still available)
   Scenario 2: PASS

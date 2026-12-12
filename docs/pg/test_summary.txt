@@ -1,0 +1,11 @@
+PASS  Database check (npm run db:verify)  DATABASE CHECK: PASS   docs/pg/verify_db_output.txt
+PASS  place_order (SQL)                   22/22 passed           docs/pg/place_order_test_output.txt
+PASS  Triggers and state machine (SQL)    53/53 passed           docs/pg/triggers_test_output.txt
+PASS  Database roles                      17/17 passed           docs/pg/roles_test_output.txt
+PASS  Concurrency (two sessions)          OVERALL: PASS          docs/pg/concurrency_demo_output.txt
+PASS  Geography check                     GEOGRAPHY CHECK: PASS  docs/pg/check_areas_output.txt
+PASS  API smoke test                      118/118 passed         docs/pg/api_smoke_output.txt
+PASS  End-to-end order                    32/32 passed           docs/pg/e2e_output.txt
+PASS  Client build                        built in 818ms         docs/pg/client_build_output.txt
+
+ALL 9 TEST GROUPS PASSED

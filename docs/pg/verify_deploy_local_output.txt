@@ -1,0 +1,48 @@
+Checking http://localhost:4173
+
+Website
+PASS  home page  -> 200 in 56 ms
+PASS  page address opened directly  -> 200
+PASS  food photo  -> 200 image/webp
+
+API and database
+PASS  health (no database)  -> 200 in 9 ms
+PASS  restaurant list  -> 200 in 58 ms, 100 restaurants
+PASS  filters  -> 200 in 5 ms
+PASS  unknown address -> 404  -> 404 in 5 ms, Not found
+PASS  no login -> 401  -> 401 in 3 ms, Login required
+
+Demo logins
+PASS  login customer  -> 200 in 71 ms
+PASS  login owner  -> 200 in 66 ms
+PASS  login rider  -> 200 in 65 ms
+PASS  login admin  -> 200 in 66 ms
+
+Customer
+PASS  restaurant page  -> 200 in 10 ms, Iqbal's Tandoor, 13 dishes
+PASS  saved addresses  -> 200 in 6 ms
+PASS  delivery estimate from the ML model  -> 200 in 12 ms, 44 min, ml
+PASS  "People also ordered"  -> 200 in 7 ms, 2 suggestions
+PASS  my orders  -> 200 in 8 ms
+PASS  customer cannot open admin data -> 403  -> 403 in 3 ms, Forbidden: requires role admin
+
+Owner, rider, admin
+PASS  owner: orders  -> 200 in 8 ms
+PASS  owner: menu  -> 200 in 4 ms
+PASS  rider: jobs  -> 200 in 11 ms, rider is available
+PASS  admin: KPIs  -> 200 in 67 ms, 100002 orders
+PASS  admin: sales per day  -> 200 in 66 ms
+PASS  admin: prediction accuracy  -> 200 in 75 ms, model 4.98 min, formula 7.15 min
+
+One order from start to end
+PASS  customer places an order  -> 201 in 40 ms, order 100103, Rs 2726
+PASS  owner: accepted  -> 200 in 11 ms
+PASS  a rider was assigned  -> rider 1
+PASS  owner: preparing  -> 200 in 7 ms
+PASS  owner: ready  -> 200 in 8 ms
+PASS  rider: picked_up  -> 200 in 8 ms
+PASS  rider: delivered  -> 200 in 8 ms
+PASS  customer sees it as delivered  -> 200 in 7 ms
+
+32/32 passed
+DEPLOYMENT CHECK: PASS

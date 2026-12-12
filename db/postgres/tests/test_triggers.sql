@@ -43,8 +43,9 @@ BEGIN
      FROM orders o WHERE o.order_id = o1;
 
   -- ---- pretend the order was placed 37 minutes ago (status unchanged -> no trigger)
+  --      (whole seconds, like place_order: now() has microseconds, and the column would round them up)
   PERFORM pg_temp.tst_expect('setup: back-date placed_at by 37 min',
-    format('UPDATE orders SET placed_at = now() - INTERVAL ''37 minutes'' WHERE order_id = %s', o1));
+    format('UPDATE orders SET placed_at = date_trunc(''second'', now()) - INTERVAL ''37 minutes'' WHERE order_id = %s', o1));
 
   PERFORM pg_temp.tst_expect('L1 placed -> accepted', format(set_status, 'accepted', o1));
   PERFORM pg_temp.tst_expect('L2 accepted -> preparing', format(set_status, 'preparing', o1));
