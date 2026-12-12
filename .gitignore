@@ -21,3 +21,11 @@ Thumbs.db
 
 # Front-end build output
 client/dist/
+
+# Local development PostgreSQL (dev/pg_local.js)
+dev/.pgdata/
+dev/.pg_superuser
+dev/pg_local.log
+
+# Vercel CLI
+.vercel/

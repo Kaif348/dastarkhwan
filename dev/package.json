@@ -1,0 +1,9 @@
+{
+  "name": "dastarkhwan-dev-postgres",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local PostgreSQL for development only (binaries from npm, no admin rights). Kept out of the main install so Vercel never downloads it.",
+  "dependencies": {
+    "embedded-postgres": "17.12.0-beta.19"
+  }
+}
