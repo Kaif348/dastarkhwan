@@ -60,7 +60,7 @@ async function main() {
   fs.writeFileSync(path.join(ROOT, 'docs', 'CREDITS.md'), [
     '# Photo credits', '',
     'All food photos in this app come from [Wikimedia Commons](https://commons.wikimedia.org) under a free licence',
-    '(CC0, public domain or CC BY). They were cropped, resized and converted to WebP; nothing else was changed.',
+    '(CC0 or CC BY). They were cropped, resized and converted to WebP; nothing else was changed.',
     'The files are in `client/public/img/` (covers, with a smaller copy in `card/`) and `client/public/img/thumb/` (menu thumbnails).',
     'This list is written by `scripts/fetch_photos.js` from `scripts/photos.json`.', '',
     '| File | Original | Photographer | Licence |', '|---|---|---|---|', ...rows, '',

@@ -6,6 +6,6 @@ PASS  Concurrency (two sessions)          OVERALL: PASS          docs/pg/concurr
 PASS  Geography check                     GEOGRAPHY CHECK: PASS  docs/pg/check_areas_output.txt
 PASS  API smoke test                      118/118 passed         docs/pg/api_smoke_output.txt
 PASS  End-to-end order                    32/32 passed           docs/pg/e2e_output.txt
-PASS  Client build                        built in 818ms         docs/pg/client_build_output.txt
+PASS  Client build                        built in 1.14s         docs/pg/client_build_output.txt
 
 ALL 9 TEST GROUPS PASSED

@@ -32,7 +32,7 @@ function OrderCard({ o, act }) {
       </Box>
       <Typography variant="body2">{o.items_summary}</Typography>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
-        <Typography variant="body2" color="textSecondary">{o.customer_name} · {o.address_area}</Typography>{' '}
+        <Typography variant="body2" color="textSecondary">{o.customer_name} · <span style={{ whiteSpace: 'nowrap' }}>{o.address_area}</span></Typography>{' '}
         <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatRs(o.total)}</Typography>
       </Box>
       {o.status !== 'placed' && (

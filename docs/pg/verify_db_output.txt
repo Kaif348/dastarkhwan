@@ -17,14 +17,14 @@ PASS    restaurant_cuisine      -> 330
 PASS    menu_category           -> 4
 PASS    menu_items              -> 2,571
 PASS    promotions              -> 27
-PASS    orders                  -> 100,004
+PASS    orders                  -> 100,000
 PASS    promo_redemption        -> 18,314
-PASS    order_items             -> 277,471
-PASS    order_status_history    -> 579,596
-PASS    payments                -> 100,004
-PASS    reviews                 -> 34,130
+PASS    order_items             -> 277,463
+PASS    order_status_history    -> 579,572
+PASS    payments                -> 100,000
+PASS    reviews                 -> 34,127
 PASS    item_association        -> 5,879
-      database size: 150 MB
+      database size: 151 MB
 
 PASS  4 demo logins
 PASS  predict_eta (5 km, Saturday 20:00)  -> 40 min

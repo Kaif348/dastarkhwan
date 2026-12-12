@@ -11,23 +11,23 @@ PASS  200 POST   /api/auth/login                           login customer@demo.t
 PASS  200 GET    /api/addresses                            0c. Deliver-to list after re-login  -> 1 address(es)
 PASS  check                                                    same addresses after re-login
 PASS  401 GET    /api/addresses                            0d. stale/invalid token -> 401 (client logs out)  -> Invalid or expired token
-PASS  201 POST   /api/orders                               1. customer places order  -> order 100132, total Rs 1466, predicted 44 min (ml)
-PASS  200 PATCH  /api/owner/orders/100132/status           2. owner accepts  -> accepted, Rider 1 assigned
+PASS  201 POST   /api/orders                               1. customer places order  -> order 100013, total Rs 1466, predicted 44 min (ml)
+PASS  200 PATCH  /api/owner/orders/100013/status           2. owner accepts  -> accepted, Rider 1 assigned
 PASS  check                                                   rider assigned on accept  -> rider_id 1
 PASS  check                                                   it is the demo rider (nearest)
-PASS  200 PATCH  /api/owner/orders/100132/status           3. owner: preparing
-PASS  200 PATCH  /api/owner/orders/100132/status           4. owner: ready
+PASS  200 PATCH  /api/owner/orders/100013/status           3. owner: preparing
+PASS  200 PATCH  /api/owner/orders/100013/status           4. owner: ready
 PASS  200 GET    /api/rider/jobs                              rider sees the job  -> 1 active, rider busy
 PASS  check                                                   job is in rider list
-PASS  200 PATCH  /api/rider/orders/100132/status           5. rider: picked_up
-PASS  200 PATCH  /api/rider/orders/100132/status           6. rider: delivered  -> delivered_at 2026-12-12 07:17:16, actual 0 min, payment paid
+PASS  200 PATCH  /api/rider/orders/100013/status           5. rider: picked_up
+PASS  200 PATCH  /api/rider/orders/100013/status           6. rider: delivered  -> delivered_at 2026-12-12 07:24:21, actual 0 min, payment paid
 PASS  check                                                   trigger set delivered_at + actual_minutes
 PASS  check                                                   cash payment settled
 PASS  200 GET    /api/rider/jobs                              rider after delivery  -> rider available
 PASS  check                                                   rider freed
-PASS  201 POST   /api/orders/100132/review                 7. customer reviews
-PASS  check                                                   restaurant rating_count +1 (trigger)  -> 1653 -> 1654, avg 4.47
-PASS  200 GET    /api/orders/100132                           customer views order  -> placed > accepted > preparing > ready > picked_up > delivered
+PASS  201 POST   /api/orders/100013/review                 7. customer reviews
+PASS  check                                                   restaurant rating_count +1 (trigger)  -> 1650 -> 1651, avg 4.47
+PASS  200 GET    /api/orders/100013                           customer views order  -> placed > accepted > preparing > ready > picked_up > delivered
 PASS  check                                                   full history recorded
 PASS  check                                                   review stored
 

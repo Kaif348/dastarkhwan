@@ -1,0 +1,92 @@
+Database: food_delivery on 127.0.0.1
+  ok  db/postgres/drop.sql
+  ok  db/postgres/schema.sql
+  ok  db/postgres/functions.sql
+  ok  db/postgres/triggers.sql
+  ok  db/postgres/views.sql
+  ok  db/postgres/indexes.sql
+  ok  db/postgres/ml.sql
+  ok  db/postgres/roles.sql
+
+== data (seed 42)
+Generating 100,000 orders (seed=42) ...
+  generated in 5.0s
+Loading into food_delivery on 127.0.0.1 ...
+  loaded users                     8,000 rows     0.1s
+  loaded restaurants                 200 rows     0.0s
+  loaded cuisine                      11 rows     0.0s
+  loaded restaurant_cuisine          330 rows     0.0s
+  loaded addresses                12,049 rows     0.2s
+  loaded riders                      350 rows     0.0s
+  loaded menu_items                2,571 rows     0.0s
+  loaded promotions                   27 rows     0.0s
+  loaded orders                  100,000 rows     6.0s
+  loaded promo_redemption         18,314 rows     0.4s
+  loaded order_items             277,463 rows     5.3s
+  loaded order_status_history    579,572 rows     8.3s
+  loaded payments                100,000 rows     1.4s
+  loaded reviews                  34,127 rows     0.9s
+
+Row counts:
+  users                     8,000
+  restaurants                 200
+  cuisine                      11
+  restaurant_cuisine          330
+  addresses                12,049
+  riders                      350
+  menu_items                2,571
+  promotions                   27
+  orders                  100,000
+  promo_redemption         18,314
+  order_items             277,463
+  order_status_history    579,572
+  payments                100,000
+  reviews                  34,127
+  database size            146 MB
+
+Done in 29.6s
+
+== demo logins
+Demo logins (password Demo@123):
+┌─────────┬──────────────────────┬────────────┬───────────────────┬──────┐
+│ (index) │ email                │ role       │ linked_to         │ id   │
+├─────────┼──────────────────────┼────────────┼───────────────────┼──────┤
+│ 0       │ 'customer@demo.test' │ 'customer' │ 'Mehwish Gillani' │ 6790 │
+│ 1       │ 'owner@demo.test'    │ 'owner'    │ "Iqbal's Tandoor" │ 22   │
+│ 2       │ 'rider@demo.test'    │ 'rider'    │ 'Imran Mirza'     │ 1    │
+│ 3       │ 'admin@demo.test'    │ 'admin'    │ 'Administrator'   │ '-'  │
+└─────────┴──────────────────────┴────────────┴───────────────────┴──────┘
+
+== "people also ordered" rules (apriori)
+Loaded 261,322 order lines from 94,194 non-cancelled orders
+Mined 5,992 one-to-one rules with lift > 1 and >= 10 baskets (restaurants skipped for < 30 baskets: 0); kept 5,879 (top 5 per item, same restaurant)
+item_association now holds 5,879 rules
+
+Top 10 rules by confidence:
+           restaurant   if_customer_buys              suggest  support  confidence  lift
+       Lodhi's Bakery         Side Salad Chicken Pesto Panini    0.101       1.000 4.811
+  Awan's Coffee House      Potato Wedges        Club Sandwich    0.168       1.000 4.310
+ Iqbal's Coffee House         Side Salad Chicken Pesto Panini    0.145       1.000 4.150
+  Khan's Coffee House       Garlic Bread        Pasta Alfredo    0.179       1.000 4.143
+        Nawaz's Grill    Mashed Potatoes           Beef Steak    0.119       1.000 3.984
+Afridi's Coffee House        Hash Browns       Breakfast Wrap    0.149       1.000 3.852
+  Khan's Coffee House          Fruit Cup        Avocado Toast    0.117       1.000 3.816
+  Aslam's Smash House        Onion Rings  Double Smash Burger    0.160       1.000 3.814
+    Ali's Slice House      Chicken Wings    BBQ Chicken Pizza    0.149       1.000 3.741
+ Zaidi's Grill & Buns Sweet Potato Fries        Veggie Burger    0.189       1.000 3.700
+
+Done in 4.1s
+
+== delivery-time model
+Loaded 94,194 delivered orders (2026-05-29 .. 2026-11-24)
+Train: 73,919 orders before 2026-10-20 | Test: 20,275 orders from 2026-10-20
+  LinearRegression            MAE 4.98 min   R2 0.604   (0.1s)
+  GradientBoostingRegressor   MAE 4.42 min   R2 0.660   (11.4s)
+  Formula at order time: 18 + 2.6*km  MAE 7.14 min   R2 0.268
+  API fallback: avg_prep + 4*km       MAE 5.60 min   R2 0.519
+Saved GradientBoostingRegressor for the optional FastAPI service: ml\models\eta_model.joblib
+Exported LinearRegression to eta_model_coefficients; predict_eta() vs scikit-learn on 200 orders: largest difference 0.050 min
+Backfilled predicted_minutes for 20,275 test-period orders (LinearRegression)
+Wrote docs\ml_results_pg.md in 13.5s total
+
+db:reset finished in 53 s
