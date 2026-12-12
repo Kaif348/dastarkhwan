@@ -1,0 +1,35 @@
+PASS  200 POST   /api/auth/login                           login customer@demo.test
+PASS  200 POST   /api/auth/login                           login owner@demo.test
+PASS  200 POST   /api/auth/login                           login rider@demo.test
+PASS  200 GET    /api/me                                   rider profile
+PASS  200 GET    /api/me                                   owner profile
+PASS  200 GET    /api/restaurants/22                       restaurant menu
+PASS  check                                                0a. seed: demo customer has a default address  -> 1 address(es), 1 default
+PASS  200 GET    /api/addresses                            0b. Deliver-to list (first login)  -> Home: House 716, Street 26, G-11/2
+PASS  check                                                    list is not empty and the default is first
+PASS  200 POST   /api/auth/login                           login customer@demo.test
+PASS  200 GET    /api/addresses                            0c. Deliver-to list after re-login  -> 1 address(es)
+PASS  check                                                    same addresses after re-login
+PASS  401 GET    /api/addresses                            0d. stale/invalid token -> 401 (client logs out)  -> Invalid or expired token
+PASS  201 POST   /api/orders                               1. customer places order  -> order 100013, total Rs 1466, predicted 43 min (ml)
+PASS  200 PATCH  /api/owner/orders/100013/status           2. owner accepts  -> accepted, Rider 1 assigned
+PASS  check                                                   rider assigned on accept  -> rider_id 1
+PASS  check                                                   it is the demo rider (nearest)
+PASS  200 PATCH  /api/owner/orders/100013/status           3. owner: preparing
+PASS  200 PATCH  /api/owner/orders/100013/status           4. owner: ready
+PASS  200 GET    /api/rider/jobs                              rider sees the job  -> 1 active, rider busy
+PASS  check                                                   job is in rider list
+PASS  200 PATCH  /api/rider/orders/100013/status           5. rider: picked_up
+PASS  200 PATCH  /api/rider/orders/100013/status           6. rider: delivered  -> delivered_at 2026-12-12 06:41:46, actual 0 min, payment paid
+PASS  check                                                   trigger set delivered_at + actual_minutes
+PASS  check                                                   cash payment settled
+PASS  200 GET    /api/rider/jobs                              rider after delivery  -> rider available
+PASS  check                                                   rider freed
+PASS  201 POST   /api/orders/100013/review                 7. customer reviews
+PASS  check                                                   restaurant rating_count +1 (trigger)  -> 1650 -> 1651, avg 4.47
+PASS  200 GET    /api/orders/100013                           customer views order  -> placed > accepted > preparing > ready > picked_up > delivered
+PASS  check                                                   full history recorded
+PASS  check                                                   review stored
+
+32/32 passed, 0 failed
+E2E CHECKPOINT: PASS

@@ -2,17 +2,22 @@
 // and one-click demo logins (one per role).
 import { useState } from 'react';
 import { Alert, Box, Button, Divider, Paper, Stack, TextField, Typography } from '@mui/material';
+import ShoppingBagOutlined from '@mui/icons-material/ShoppingBagOutlined';
+import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
+import DeliveryDiningRounded from '@mui/icons-material/DeliveryDiningRounded';
+import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, HOME_FOR_ROLE } from '../auth';
 import { errorText } from '../api';
 import { APP_NAME, TAGLINE } from '../brand';
 import { LogoMark } from '../components/Logo';
+import FoodPhoto from '../components/FoodPhoto';
 
 const DEMOS = [
-  ['customer@demo.test', 'Customer', '🛍️'],
-  ['owner@demo.test', 'Owner', '👨‍🍳'],
-  ['rider@demo.test', 'Rider', '🛵'],
-  ['admin@demo.test', 'Admin', '📊'],
+  ['customer@demo.test', 'Customer', ShoppingBagOutlined],
+  ['owner@demo.test', 'Owner', StorefrontRounded],
+  ['rider@demo.test', 'Rider', DeliveryDiningRounded],
+  ['admin@demo.test', 'Admin', InsightsRounded],
 ];
 
 export function BrandPanel() {
@@ -20,9 +25,11 @@ export function BrandPanel() {
     <Box sx={{
       position: 'relative', overflow: 'hidden', color: '#fff', p: { xs: 3, md: 6 }, minHeight: { md: 560 },
       display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-      background: 'linear-gradient(150deg, #963511 0%, #C2491D 55%, #E9A23B 130%)',
+      bgcolor: 'primary.dark',
     }}>
-      <Box sx={{ position: 'absolute', inset: 0, opacity: 0.12, backgroundImage: 'radial-gradient(#fff 1.4px, transparent 1.5px)', backgroundSize: '22px 22px' }} />
+      {/* photo, darkened so the white text stays readable */}
+      <FoodPhoto photo="karahi" size="cover" alt="" eager sx={{ position: 'absolute', inset: 0 }} />
+      <Box sx={{ position: 'absolute', inset: 0, bgcolor: 'rgba(58,22,8,.68)' }} />
       <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Box sx={{ bgcolor: '#fff', borderRadius: '15px', p: 0.5, display: 'flex' }}><LogoMark size={40} /></Box>
         <Typography sx={{ fontFamily: '"Poppins", sans-serif', fontWeight: 700, fontSize: 24 }}>{APP_NAME}</Typography>
@@ -35,8 +42,10 @@ export function BrandPanel() {
           with delivery times predicted by machine learning.
         </Typography>
       </Box>
-      <Box sx={{ position: 'relative', display: { xs: 'none', md: 'flex' }, gap: 1.5, fontSize: 34 }} aria-hidden>
-        <span>🍛</span><span>🍢</span><span>🍕</span><span>🥙</span><span>☕</span>
+      <Box sx={{ position: 'relative', display: { xs: 'none', md: 'flex' }, gap: 1.25 }}>
+        {['biryani', 'seekh-kebab', 'margherita', 'shawarma', 'cappuccino'].map((p) => (
+          <FoodPhoto key={p} photo={p} eager sx={{ width: 60, height: 60, borderRadius: '50%', border: '2px solid rgba(255,255,255,.85)' }} />
+        ))}
       </Box>
     </Box>
   );
@@ -75,7 +84,7 @@ export default function Login() {
       <BrandPanel />
       <Box sx={{ p: { xs: 3, sm: 6 }, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <Typography variant="h4" component="h1">Log in</Typography>
-        <Typography color="text.secondary" sx={{ mb: 3 }}>Welcome back. Hungry?</Typography>
+        <Typography color="textSecondary" sx={{ mb: 3 }}>Welcome back. Hungry?</Typography>
         <Stack component="form" spacing={2} onSubmit={submit}>
           {expired && !error && <Alert severity="info">Your session has expired. Please log in again.</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
@@ -85,12 +94,12 @@ export default function Login() {
         </Stack>
         <Typography variant="body2" sx={{ mt: 2 }}>No account? <Link to="/register">Create one</Link></Typography>
 
-        <Divider sx={{ my: 3 }}><Typography variant="caption" color="text.secondary">Demo logins · one click (password Demo@123)</Typography></Divider>
+        <Divider sx={{ my: 3 }}><Typography variant="caption" color="textSecondary">Demo logins · one click (password Demo@123)</Typography></Divider>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 1.5 }}>
-          {DEMOS.map(([em, label, emoji]) => (
+          {DEMOS.map(([em, label, Icon]) => (
             <Button key={em} variant="outlined" disabled={busy} onClick={() => doLogin(em, 'Demo@123')}
               sx={{ justifyContent: 'flex-start', gap: 1, py: 1.2, borderColor: 'divider', color: 'text.primary' }}>
-              <span aria-hidden>{emoji}</span> {label}
+              <Icon fontSize="small" color="primary" aria-hidden /> {label}
             </Button>
           ))}
         </Box>

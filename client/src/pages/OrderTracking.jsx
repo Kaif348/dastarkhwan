@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Avatar, Box, Button, CircularProgress, Divider, Paper, Rating, Stack, TextField, Typography } from '@mui/material';
 import DeliveryDiningRounded from '@mui/icons-material/DeliveryDiningRounded';
+import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
+import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import PhoneRounded from '@mui/icons-material/PhoneRounded';
 import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
 import { Link, useParams } from 'react-router-dom';
@@ -29,9 +31,9 @@ function EtaCard({ o }) {
   if (o.status === 'delivered') {
     return (
       <Paper sx={{ p: 3, textAlign: 'center' }}>
-        <Box sx={{ fontSize: 40 }} aria-hidden>🎉</Box>
+        <CheckCircleRounded color="success" sx={{ fontSize: 48 }} aria-hidden />
         <Typography variant="h5">Delivered</Typography>
-        <Typography color="text.secondary">in {o.actual_minutes} min (we predicted {eta})</Typography>
+        <Typography color="textSecondary">in {o.actual_minutes} min (we predicted {eta})</Typography>
       </Paper>
     );
   }
@@ -46,14 +48,14 @@ function EtaCard({ o }) {
         <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
           <Box>
             <Typography sx={{ fontWeight: 700, fontSize: 24, lineHeight: 1 }}>{Math.max(left, 0)}</Typography>
-            <Typography variant="caption" color="text.secondary">min</Typography>
+            <Typography variant="caption" color="textSecondary">min</Typography>
           </Box>
         </Box>
       </Box>
       <Box>
-        <Typography variant="overline" color="text.secondary">Estimated arrival</Typography>
+        <Typography variant="overline" color="textSecondary">Estimated arrival</Typography>
         <Typography variant="h6">{left > 0 ? `About ${left} min` : 'Any minute now'}</Typography>
-        <Typography variant="body2" color="text.secondary">~{eta} min total, predicted by our ML model</Typography>
+        <Typography variant="body2" color="textSecondary">~{eta} min total, predicted by our ML model</Typography>
       </Box>
     </Paper>
   );
@@ -90,7 +92,7 @@ export default function OrderTracking() {
     }
   }
 
-  if (error && !o) return <EmptyState emoji="📦" title="We couldn't load this order" text={error} actionLabel="My orders" actionTo="/orders" />;
+  if (error && !o) return <EmptyState icon={ReceiptLongRounded} title="We couldn't load this order" text={error} actionLabel="My orders" actionTo="/orders" />;
   if (!o) return <PageSkeleton />;
 
   return (
@@ -99,7 +101,7 @@ export default function OrderTracking() {
         <Typography variant="h4" component="h1">Order #{o.order_id}</Typography>
         <StatusChip status={o.status} size="medium" />
         <Box sx={{ flexGrow: 1 }} />
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           Placed {dateTime(o.placed_at)}{!finished ? ' · updates every 5 s' : ''}
         </Typography>
       </Box>
@@ -119,7 +121,7 @@ export default function OrderTracking() {
                 </Stack>
               ) : (
                 <Stack spacing={2}>
-                  <Typography color="text.secondary">How was your food from {o.restaurant_name}?</Typography>
+                  <Typography color="textSecondary">How was your food from {o.restaurant_name}?</Typography>
                   <Rating value={rating} onChange={(_, v) => setRating(v || 1)} size="large" />
                   <TextField label="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} multiline minRows={2} />
                   {reviewMsg && <Alert severity="error">{reviewMsg}</Alert>}
@@ -138,7 +140,7 @@ export default function OrderTracking() {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Avatar sx={{ bgcolor: o.rider_name ? 'primary.main' : 'divider', width: 48, height: 48 }}><DeliveryDiningRounded /></Avatar>
               <Box sx={{ flex: 1 }}>
-                <Typography variant="overline" color="text.secondary">Your rider</Typography>
+                <Typography variant="overline" color="textSecondary">Your rider</Typography>
                 <Typography sx={{ fontWeight: 600 }}>{o.rider_name || 'Assigned when the restaurant accepts'}</Typography>
               </Box>
               {o.rider_phone && (
@@ -149,11 +151,11 @@ export default function OrderTracking() {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <Avatar sx={{ bgcolor: 'secondary.main', color: 'text.primary', width: 48, height: 48 }}><StorefrontRounded /></Avatar>
               <Box>
-                <Typography variant="overline" color="text.secondary">From</Typography>
+                <Typography variant="overline" color="textSecondary">From</Typography>
                 <Typography sx={{ fontWeight: 600 }}>
                   <Link to={`/restaurants/${o.restaurant_id}`} style={{ color: 'inherit' }}>{o.restaurant_name}</Link>, {o.restaurant_area}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">To {o.address_line1}, {o.address_area}</Typography>
+                <Typography variant="body2" color="textSecondary">To {o.address_line1}, {o.address_area}</Typography>
               </Box>
             </Box>
           </Paper>
@@ -172,7 +174,7 @@ export default function OrderTracking() {
             </Box>
             <Divider sx={{ my: 1.5 }} />
             <PriceRow label="Total" amount={o.total} bold sx={{ fontSize: '1.15rem' }} />
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
               {PAY_LABEL[o.payment_method] || o.payment_method} · {o.payment_status}
             </Typography>
           </Paper>

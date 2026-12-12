@@ -36,7 +36,7 @@ export default function Register() {
       <BrandPanel />
       <Box sx={{ p: { xs: 3, sm: 5 } }}>
         <Typography variant="h4" component="h1">Create your account</Typography>
-        <Typography color="text.secondary" sx={{ mb: 3 }}>Order from the best kitchens near you.</Typography>
+        <Typography color="textSecondary" sx={{ mb: 3 }}>Order from the best kitchens near you.</Typography>
         <Stack component="form" spacing={2} onSubmit={submit}>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Full name" value={form.full_name} onChange={set('full_name')} required />

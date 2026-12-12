@@ -1,0 +1,28 @@
+PASS  guest  /restaurants                    tab: Restaurants · Dastarkhwan          
+      text: Dastarkhwan Restaurants Login Register Restaurants Islamabad & Rawalpindi kitchens, delivered. 100 restaurants · 41 open now ​ ​ Area ​ Area Cuisine ​ Cuisine Bakery BBQ Burgers Cafe Chinese Fast Food Grill Italian Middle Eastern 
+PASS  guest  /login                          tab: Log in · Dastarkhwan               
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Biryani, karahi and everything in between from 200 kitchens across Islamabad and Rawalpindi, with delivery times predicted by machine learning. Log in 
+PASS  guest  /owner -> login redirect        tab: Log in · Dastarkhwan               
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Biryani, karahi and everything in between from 200 kitchens across Islamabad and Rawalpindi, with delivery times predicted by machine learning. Log in 
+PASS  cust   /restaurants/:id (cart+ETA)     tab: Menu · Dastarkhwan                 
+      text: Dastarkhwan Restaurants My orders 4 C customer@demo.test Customer Iqbal's Tandoor 4.5 (1,651) Blue Area South Asian, BBQ Open now Minimum order Rs 500 Delivery ~44 min (ML model, 7.74 km) Mains Sides Drinks Desserts Mains Chicken 
+PASS  cust   /checkout                       tab: Checkout · Dastarkhwan             
+      text: Dastarkhwan Restaurants My orders 4 C customer@demo.test Customer Checkout 4 items from Iqbal's Tandoor 1 Deliver to Home · default House 716, Street 26, G-11/2, G-11 Add a new address Label Label Street address * Street address *
+PASS  cust   /checkout, stale token -> login tab: Log in · Dastarkhwan               
+      text: Dastarkhwan Restaurants Login Register Dastarkhwan Food delivery, served smart Biryani, karahi and everything in between from 200 kitchens across Islamabad and Rawalpindi, with delivery times predicted by machine learning. Log in 
+PASS  cust   /orders                         tab: My orders · Dastarkhwan            
+      text: Dastarkhwan Restaurants My orders C customer@demo.test Customer My orders 50 orders Iqbal's Tandoor #100013 · 12 Dec 2026, 06:41 Delivered 0 min Rs 1,466 Details Naqvi's Bakery #99610 · 24 Nov 2026, 12:47 Delivered 38 min Rs 1,839
+PASS  cust   /orders/:id (tracking)          tab: Order tracking · Dastarkhwan       
+      text: Dastarkhwan Restaurants My orders C customer@demo.test Customer Order #100013 Delivered Placed 12 Dec 2026, 06:41 Order status Placed We sent your order to the restaurant 06:41 Accepted The restaurant accepted it and a rider was a
+PASS  cust   /owner -> own home              tab: Restaurants · Dastarkhwan          
+      text: Dastarkhwan Restaurants My orders 0 C customer@demo.test Customer Restaurants What would you like to eat today? 100 restaurants · 41 open now ​ ​ Area ​ Area Cuisine ​ Cuisine Bakery BBQ Burgers Cafe Chinese Fast Food Grill Italia
+PASS  owner  /owner                          tab: Incoming orders · Dastarkhwan      
+      text: Dastarkhwan Orders Menu O owner@demo.test Restaurant owner Incoming orders 0 active · refreshes every 5 seconds Show finished No active orders right now. New orders appear here automatically. New 0 Nothing here Accepted 0 Nothing 
+PASS  owner  /owner/menu                     tab: Menu management · Dastarkhwan      
+      text: Dastarkhwan Orders Menu O owner@demo.test Restaurant owner Menu 13 dishes · 13 available New dish name * New dish name * Category Mains Category Price (Rs) * Rs Price (Rs) * Add item Dish Category Price (Rs) Available Chicken Biry
+PASS  rider  /rider                          tab: My jobs · Dastarkhwan              
+      text: Dastarkhwan My jobs R rider@demo.test Rider My jobs Hi Imran, jobs appear here automatically. Available No active jobs Stay nearby. A new delivery will show up here as soon as a restaurant accepts an order. Recent #100013 Iqbal's 
+PASS  admin  /admin                          tab: Admin dashboard · Dastarkhwan      
+      text: Dastarkhwan Dashboard Promos A admin@demo.test Admin Admin dashboard Platform performance across Islamabad and Rawalpindi 14 days 30 days 90 days Revenue (delivered) Rs 250.9M Rs 250,879,300, all time Orders 100,001 94,195 deliver
+PASS  admin  /admin/promos                   tab: Promotions · Dastarkhwan           
+      text: Dastarkhwan Dashboard Promos A admin@demo.test Admin Promotions 27 promo codes · 3 live now New promo Code * Code * Type Percent off Type Value (%) * Value (%) * Max discount (Rs) Max discount (Rs) Min order (Rs) Min order (Rs) Us

@@ -3,8 +3,13 @@
   "version": "2.0.0",
   "private": true,
   "description": "Dastarkhwan: food delivery on PostgreSQL (Neon), Express and React (Vercel)",
-  "workspaces": ["client", "server"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "pg:install": "npm --prefix dev install",
     "pg:start": "node dev/pg_local.js start",
@@ -20,5 +25,8 @@
     "build": "npm --workspace client run build",
     "test": "node scripts/test_all.js",
     "verify:deploy": "node scripts/verify_deploy.js"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
   }
 }

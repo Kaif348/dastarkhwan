@@ -6,7 +6,8 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import api, { errorText } from '../../api';
 import { ListSkeleton, PageHeader } from '../../components/ui';
-import { categoryEmoji } from '../../itemInfo';
+import FoodPhoto from '../../components/FoodPhoto';
+import { dishPhoto } from '../../photos';
 
 export default function OwnerMenu() {
   const [items, setItems] = useState(null);
@@ -41,7 +42,7 @@ export default function OwnerMenu() {
                                                      gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '2fr 1fr 1fr auto' } }}>
         <TextField label="New dish name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-          {categories.map((c) => <MenuItem key={c.name} value={c.name}>{categoryEmoji(c.name)} {c.label}</MenuItem>)}
+          {categories.map((c) => <MenuItem key={c.name} value={c.name}>{c.label}</MenuItem>)}
         </TextField>
         <TextField label="Price (Rs)" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required
           slotProps={{ htmlInput: { step: '1', min: '1' }, input: { startAdornment: <InputAdornment position="start">Rs</InputAdornment> } }} />
@@ -62,8 +63,13 @@ export default function OwnerMenu() {
                 const edited = prices[m.item_id] !== undefined && Number(prices[m.item_id]) !== m.price;
                 return (
                   <TableRow key={m.item_id} hover sx={{ opacity: m.is_available ? 1 : 0.6 }}>
-                    <TableCell sx={{ fontWeight: 600 }}>{m.name}</TableCell>
-                    <TableCell><Chip size="small" variant="outlined" label={`${categoryEmoji(m.category)} ${labelOf(m.category)}`} sx={{ borderColor: 'divider' }} /></TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <FoodPhoto photo={dishPhoto(m.name, m.category)} label={m.name} sx={{ width: 44, height: 44, borderRadius: '10px' }} />
+                        {m.name}
+                      </Box>
+                    </TableCell>
+                    <TableCell><Chip size="small" variant="outlined" label={labelOf(m.category)} sx={{ borderColor: 'divider' }} /></TableCell>
                     <TableCell align="right">
                       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
                         {edited && (
@@ -95,7 +101,7 @@ export default function OwnerMenu() {
           </Table>
         </TableContainer>
       )}
-      {items && items.length === 0 && <Typography color="text.secondary" sx={{ mt: 2 }}>No dishes yet. Add your first one above.</Typography>}
+      {items && items.length === 0 && <Typography color="textSecondary" sx={{ mt: 2 }}>No dishes yet. Add your first one above.</Typography>}
     </>
   );
 }

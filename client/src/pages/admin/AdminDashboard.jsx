@@ -15,7 +15,7 @@ import { PageHeader } from '../../components/ui';
 
 const AXIS = { fontSize: 12, fill: COLORS.muted };
 const GRID = { strokeDasharray: '3 3', stroke: COLORS.line };
-const TIP = { contentStyle: { borderRadius: '50px', border: `1px solid ${COLORS.line}` } };
+const TIP = { contentStyle: { borderRadius: '10px', border: `1px solid ${COLORS.line}` } };
 
 function Kpi({ icon: Icon, color, label, value, hint }) {
   return (
@@ -25,9 +25,9 @@ function Kpi({ icon: Icon, color, label, value, hint }) {
       </Box>
       <Box sx={{ minWidth: 0 }}>
         {/* the {' '} only keeps copied text readable ("Avg order value Rs 2,663") */}
-        <Typography variant="body2" color="text.secondary">{label}</Typography>{' '}
+        <Typography variant="body2" color="textSecondary">{label}</Typography>{' '}
         <Typography variant="h5" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{value}</Typography>{' '}
-        {hint && <Typography variant="caption" color="text.secondary">{hint}</Typography>}
+        {hint && <Typography variant="caption" color="textSecondary">{hint}</Typography>}
       </Box>
     </Card>
   );
@@ -37,7 +37,7 @@ function ChartBox({ title, subtitle, height = 260, children }) {
   return (
     <Paper sx={{ p: 2.5 }}>
       <Typography variant="h6">{title}</Typography>
-      {subtitle && <Typography variant="body2" color="text.secondary">{subtitle}</Typography>}
+      {subtitle && <Typography variant="body2" color="textSecondary">{subtitle}</Typography>}
       <Box sx={{ height, mt: 1.5 }}><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></Box>
     </Paper>
   );
@@ -157,7 +157,7 @@ export default function AdminDashboard() {
                     <TableCell sx={{ fontWeight: 700, color: 'primary.main' }}>{i.sales_rank}</TableCell>
                     <TableCell>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>{i.item_name}</Typography>
-                      <Typography variant="caption" color="text.secondary">{i.restaurant_name}</Typography>
+                      <Typography variant="caption" color="textSecondary">{i.restaurant_name}</Typography>
                     </TableCell>
                     <TableCell align="right">{i.units_sold.toLocaleString('en-PK')}</TableCell>
                   </TableRow>

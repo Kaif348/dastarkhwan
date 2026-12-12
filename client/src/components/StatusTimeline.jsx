@@ -52,9 +52,9 @@ export default function StatusTimeline({ status, history = [] }) {
                 <Typography sx={{ fontWeight: done ? 600 : 500, color: done ? 'text.primary' : 'text.disabled' }}>
                   {STATUS_LABEL[s]}{isNow ? ' · now' : ''}
                 </Typography>
-                {(done || isNow) && <Typography variant="body2" color="text.secondary">{text}</Typography>}
+                {(done || isNow) && <Typography variant="body2" color="textSecondary">{text}</Typography>}
               </Box>{' '}
-              <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              <Typography variant="body2" color="textSecondary" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                 {timeOf[s] ? timeOf[s].slice(11, 16) : ''}
               </Typography>
             </Box>

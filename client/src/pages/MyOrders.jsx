@@ -1,6 +1,7 @@
 // The customer's order list: one card per order, newest first.
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, Typography } from '@mui/material';
+import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import { Link } from 'react-router-dom';
 import api, { dateTime, errorText, formatRs } from '../api';
 import { EmptyState, ListSkeleton, PageHeader, StatusChip } from '../components/ui';
@@ -16,7 +17,7 @@ export default function MyOrders() {
     return (
       <>
         <PageHeader title="My orders" />
-        <EmptyState emoji="🧾" title="No orders yet" text="When you order, you can follow it here live." actionLabel="Find something to eat" actionTo="/restaurants" />
+        <EmptyState icon={ReceiptLongRounded} title="No orders yet" text="When you order, you can follow it here live." actionLabel="Find something to eat" actionTo="/restaurants" />
       </>
     );
   }
@@ -34,11 +35,11 @@ export default function MyOrders() {
                                           borderLeft: live ? 4 : 0, borderLeftColor: 'primary.main' }}>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600 }} noWrap>{o.restaurant_name}</Typography>
-                <Typography variant="body2" color="text.secondary">#{o.order_id} · {dateTime(o.placed_at)}</Typography>
+                <Typography variant="body2" color="textSecondary">#{o.order_id} · {dateTime(o.placed_at)}</Typography>
               </Box>
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                 <StatusChip status={o.status} />
-                <Typography variant="body2" color="text.secondary">{time}</Typography>
+                <Typography variant="body2" color="textSecondary">{time}</Typography>
               </Box>{' '}
               <Typography sx={{ fontWeight: 700, textAlign: { sm: 'right' }, whiteSpace: 'nowrap' }}>{formatRs(o.total)}</Typography>
               <Button size="small" variant={live || (o.status === 'delivered' && !o.reviewed) ? 'contained' : 'outlined'}

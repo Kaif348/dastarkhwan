@@ -2,7 +2,11 @@
 // Every request automatically carries the login token (if any).
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api' });
+// On Vercel (and behind the Vite dev proxy) the API is on the same site: /api.
+// VITE_API_URL is only needed when the API runs on another address,
+// e.g. VITE_API_URL=http://localhost:3000
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const api = axios.create({ baseURL: `${API_URL}/api` });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');

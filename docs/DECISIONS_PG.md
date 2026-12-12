@@ -29,3 +29,8 @@ Choices made while porting the project to PostgreSQL / Neon / Vercel, where the
 | P21 | 4 | `bcrypt` replaced by `bcryptjs` (same hashes). | Pure JavaScript: no compiled binary that has to match Vercel's Linux. |
 | P22 | 4 | `source` in the estimate stays `ml` / `fallback`; both models count as `ml`. | Same response values as before. |
 | P23 | 4 | Vercel region `sin1` (Singapore); the guide uses Neon in Singapore. | Every request makes a few queries, so function and database must be close together, and near Pakistan. |
+| P24 | 5 | All 83 photos come from **Wikimedia Commons** (CC0, public domain, CC BY), found through the Openverse search API. Unsplash and Pexels were not used. | The Commons website itself was not reachable from this network, but its image server and Openverse were. Every file has a clear licence and author; Unsplash and Pexels need an API key for automated use. |
+| P25 | 5 | Every photo was looked at before use. Files with people, brand logos or an unclear origin were left out. | Brief: no people, logos or brands. Some photos show a close match, not the exact dish (Beef Chilli Dry = beef stir-fry, Breakfast Wrap = chicken wrap). |
+| P26 | 5 | The photo is chosen in the client from the dish or restaurant name (`client/src/photos.js`). | The schema stays at the same 16 tables, so there is no image column. The same restaurant always gets the same photo. |
+| P27 | 5 | Photo credits are also a page of the site (`/photo-credits.html`), linked in the footer. | CC BY asks for credit where the photos are shown. |
+| P28 | 5 | Muted texts use MUI 9's `textSecondary`. | The old `text.secondary` value was ignored by MUI 9, so they were shown in the main text colour. |
