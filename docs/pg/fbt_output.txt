@@ -1,0 +1,18 @@
+Loaded 261,322 order lines from 94,194 non-cancelled orders
+Mined 5,992 one-to-one rules with lift > 1 and >= 10 baskets (restaurants skipped for < 30 baskets: 0); kept 5,879 (top 5 per item, same restaurant)
+item_association now holds 5,879 rules
+
+Top 10 rules by confidence:
+           restaurant   if_customer_buys              suggest  support  confidence  lift
+       Lodhi's Bakery         Side Salad Chicken Pesto Panini    0.101       1.000 4.811
+  Awan's Coffee House      Potato Wedges        Club Sandwich    0.168       1.000 4.310
+ Iqbal's Coffee House         Side Salad Chicken Pesto Panini    0.145       1.000 4.150
+  Khan's Coffee House       Garlic Bread        Pasta Alfredo    0.179       1.000 4.143
+        Nawaz's Grill    Mashed Potatoes           Beef Steak    0.119       1.000 3.984
+Afridi's Coffee House        Hash Browns       Breakfast Wrap    0.149       1.000 3.852
+  Khan's Coffee House          Fruit Cup        Avocado Toast    0.117       1.000 3.816
+  Aslam's Smash House        Onion Rings  Double Smash Burger    0.160       1.000 3.814
+    Ali's Slice House      Chicken Wings    BBQ Chicken Pizza    0.149       1.000 3.741
+ Zaidi's Grill & Buns Sweet Potato Fries        Veggie Burger    0.189       1.000 3.700
+
+Done in 7.9s

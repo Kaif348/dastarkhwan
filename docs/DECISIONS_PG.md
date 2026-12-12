@@ -21,3 +21,11 @@ Choices made while porting the project to PostgreSQL / Neon / Vercel, where the
 | P13 | 1 | `db:setup` never deletes anything; it stops if the tables exist. Only `db:reset` drops. | Running the wrong command against Neon must not lose data. |
 | P14 | 2 | **All 100,000 orders kept.** The database is 145 MB, below the 300 MB limit in the brief. | No reduction needed. |
 | P15 | 2 | The generator loads with `COPY` instead of multi-row `INSERT`. | Far fewer round trips, which matters when loading into Neon over the internet. The random numbers are untouched, so the data equals the MySQL data. |
+| P16 | 3 | `predicted_minutes` of the test period is filled by the **linear** model, not by boosting. | The dashboard then shows the error of the model customers really get (4.98 min), not a better one that is not running. |
+| P17 | 3 | `eta_model_coefficients` is an extra table beside the 16. | It holds a trained model, not business data; the brief asks for it. |
+| P18 | 3 | `ml/models/eta_model.joblib` (0.6 MB) is committed. | The optional FastAPI host has no database access to train with. |
+| P19 | 4 | **Duplicates stay HTTP 409**, although the brief mentions 400 for unique violations. CHECK violations are 400. | The brief also says every endpoint stays identical, and the MySQL version answers 409; the client and the tests expect it. |
+| P20 | 4 | Wrong types, too long texts and unknown references in a request give 400. | Some of these were a 500 in the MySQL version. |
+| P21 | 4 | `bcrypt` replaced by `bcryptjs` (same hashes). | Pure JavaScript: no compiled binary that has to match Vercel's Linux. |
+| P22 | 4 | `source` in the estimate stays `ml` / `fallback`; both models count as `ml`. | Same response values as before. |
+| P23 | 4 | Vercel region `sin1` (Singapore); the guide uses Neon in Singapore. | Every request makes a few queries, so function and database must be close together, and near Pakistan. |

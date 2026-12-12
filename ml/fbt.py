@@ -2,7 +2,7 @@
 """
 Frequently-bought-together rules (market basket analysis) -> item_association.
 
-    python ml/fbt.py
+    python ml/fbt.py                (also part of npm run db:seed)
 
 Steps
  1. Load baskets: one basket = the set of item_ids in one non-cancelled order.
@@ -95,10 +95,9 @@ def main():
 
     with conn.cursor() as cur:
         cur.execute("DELETE FROM item_association")
-        cur.executemany(
-            "INSERT INTO item_association (item_id, associated_item_id, support, confidence, lift) VALUES (%s, %s, %s, %s, %s)",
-            [(int(a), int(b), round(float(s), 6), round(float(c), 6), round(float(l), 4))
-             for a, b, s, c, l in rules[["item_id", "associated_item_id", "support", "confidence", "lift"]].itertuples(index=False)])
+        with cur.copy("COPY item_association (item_id, associated_item_id, support, confidence, lift) FROM STDIN") as copy:
+            for a, b, s, c, l in rules[["item_id", "associated_item_id", "support", "confidence", "lift"]].itertuples(index=False):
+                copy.write_row((int(a), int(b), round(float(s), 6), round(float(c), 6), round(float(l), 4)))
         conn.commit()
         cur.execute("SELECT COUNT(*) FROM item_association")
         print(f"item_association now holds {cur.fetchone()[0]:,} rules")

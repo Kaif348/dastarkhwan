@@ -1,0 +1,16 @@
+# OPTIONAL: the FastAPI service with the gradient-boosting ETA model, on Render's free plan.
+# The app works without it (the API then uses the SQL function predict_eta).
+# How to use it: docs/DEPLOY_NEON_VERCEL.md, "Optional: FastAPI service".
+services:
+  - type: web
+    name: dastarkhwan-eta
+    runtime: python
+    plan: free
+    region: singapore
+    branch: postgres
+    buildCommand: pip install -r ml/eta_service/requirements.txt
+    startCommand: uvicorn main:app --app-dir ml/eta_service --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.6

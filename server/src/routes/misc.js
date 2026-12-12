@@ -1,6 +1,6 @@
 // Customer helpers: delivery estimate, recommendations, promo validation, addresses.
 const express = require('express');
-const { query, withConnection } = require('../db');
+const { query, transaction } = require('../db');
 const { HttpError, requireFields, toId } = require('../errors');
 const { authenticate, requireRole } = require('../middleware/auth');
 const eta = require('../services/eta');
@@ -19,11 +19,11 @@ router.post('/delivery-estimate', authenticate, requireRole('customer'), async (
   const [row] = await query(
     `SELECT fn_distance_km(r.lat, r.lng, a.lat, a.lng) AS distance_km
        FROM restaurants r
-       JOIN addresses a ON a.customer_id = ?
-                       AND (a.address_id = ? OR (? IS NULL AND a.is_default))
-      WHERE r.restaurant_id = ?
+       JOIN addresses a ON a.customer_id = $1
+                       AND (a.address_id = $2 OR ($2 IS NULL AND a.is_default))
+      WHERE r.restaurant_id = $3
       LIMIT 1`,
-    [req.user.customer_id, addressId, addressId, restaurantId]
+    [req.user.customer_id, addressId, restaurantId]
   );
   if (!row) throw new HttpError(404, 'Restaurant or address not found');
 
@@ -45,39 +45,36 @@ router.get('/recommendations', async (req, res) => {
        FROM item_association a
        JOIN menu_items m ON m.item_id = a.associated_item_id
        JOIN menu_category mc ON mc.category_id = m.category_id
-      WHERE a.item_id IN (?)
-        AND a.associated_item_id NOT IN (?)
+      WHERE a.item_id = ANY ($1::int[])
+        AND a.associated_item_id <> ALL ($1::int[])
         AND m.is_available
       GROUP BY m.item_id, m.name, mc.name, m.price
       ORDER BY confidence DESC
       LIMIT 5`,
-    [ids, ids]     // mysql2 expands an array into  ?, ?, ?
+    [ids]          // node-postgres sends an array as one PostgreSQL array
   );
   res.json(rows);
 });
 
 // POST /api/promos/validate  body: { code, restaurant_id, subtotal }
-// Uses the same check_promo procedure as place_order, so the rules match exactly.
+// Uses the same check_promo function as place_order, so the rules match exactly.
 router.post('/promos/validate', authenticate, requireRole('customer'), async (req, res) => {
   requireFields(req.body, ['code', 'restaurant_id', 'subtotal']);
-  const result = await withConnection(async (conn) => {
-    await conn.query('CALL check_promo(?, ?, ?, @pid, @disc)', [
-      String(req.body.code).trim(), toId(req.body.restaurant_id, 'restaurant_id'), Number(req.body.subtotal),
-    ]);
-    const [[row]] = await conn.query('SELECT @pid AS promo_id, @disc AS discount');
-    return row;
-  });
-  res.json({ valid: true, code: String(req.body.code).trim(), promo_id: result.promo_id, discount: Number(result.discount) });
+  if (!Number.isFinite(Number(req.body.subtotal))) throw new HttpError(400, 'Invalid subtotal');
+  const [promo] = await query('SELECT promo_id, discount FROM check_promo($1, $2, $3)', [
+    String(req.body.code).trim(), toId(req.body.restaurant_id, 'restaurant_id'), Number(req.body.subtotal),
+  ]);
+  res.json({ valid: true, code: String(req.body.code).trim(), promo_id: promo.promo_id, discount: promo.discount });
 });
 
 // GET /api/addresses  -> the logged-in customer's own addresses
 router.get('/addresses', authenticate, requireRole('customer'), async (req, res) => {
   const rows = await query(
     `SELECT address_id, label, line1, area, lat, lng, is_default
-       FROM addresses WHERE customer_id = ? ORDER BY is_default DESC, address_id`,
+       FROM addresses WHERE customer_id = $1 ORDER BY is_default DESC, address_id`,
     [req.user.customer_id]
   );
-  res.json(rows.map((a) => ({ ...a, is_default: Boolean(a.is_default) })));
+  res.json(rows);
 });
 
 // POST /api/addresses  body: { label?, line1, area, make_default? }
@@ -95,22 +92,16 @@ router.post('/addresses', authenticate, requireRole('customer'), async (req, res
   const makeDefault = Boolean(b.make_default);
 
   // "only one default" is two statements, so they run in one transaction
-  const row = await withConnection(async (conn) => {
-    await conn.beginTransaction();
-    try {
-      if (makeDefault) {
-        await conn.query('UPDATE addresses SET is_default = FALSE WHERE customer_id = ?', [req.user.customer_id]);
-      }
-      const [r] = await conn.query(
-        `INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [req.user.customer_id, label, line1, b.area, lat, lng, makeDefault]
-      );
-      await conn.commit();
-      return { address_id: r.insertId, label, line1, area: b.area, lat, lng, is_default: makeDefault };
-    } catch (err) {
-      await conn.rollback();
-      throw err;
+  const row = await transaction(async (q) => {
+    if (makeDefault) {
+      await q('UPDATE addresses SET is_default = FALSE WHERE customer_id = $1', [req.user.customer_id]);
     }
+    const [r] = await q(
+      `INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING address_id`,
+      [req.user.customer_id, label, line1, b.area, lat, lng, makeDefault]
+    );
+    return { address_id: r.address_id, label, line1, area: b.area, lat, lng, is_default: makeDefault };
   });
   res.status(201).json(row);
 });

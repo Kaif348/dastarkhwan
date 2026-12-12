@@ -1,0 +1,7 @@
+# Only what the optional FastAPI service needs. scikit-learn must be the version that
+# trained ml/models/eta_model.joblib (see ml/requirements.txt).
+fastapi==0.168.0
+uvicorn==0.56.0
+scikit-learn==1.10.0
+pandas==3.1.2
+joblib==1.6.0

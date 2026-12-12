@@ -1,7 +1,7 @@
-// /api/admin/... : reports (read from the views in db/views.sql) + promo CRUD.
+// /api/admin/... : reports (read from the views in db/postgres/views.sql) + promo CRUD.
 const express = require('express');
 const { query } = require('../db');
-const { HttpError, requireFields, toId } = require('../errors');
+const { HttpError, requireFields, toId, isStillReferenced } = require('../errors');
 const { authenticate, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -20,7 +20,7 @@ router.get('/kpis', async (req, res) => {
 router.get('/sales-daily', async (req, res) => {
   const days = intParam(req.query.days, 30, 366);
   const rows = await query(
-    'SELECT * FROM (SELECT * FROM v_daily_sales ORDER BY sales_date DESC LIMIT ?) t ORDER BY sales_date', [days]);
+    'SELECT * FROM (SELECT * FROM v_daily_sales ORDER BY sales_date DESC LIMIT $1) t ORDER BY sales_date', [days]);
   res.json(rows);
 });
 
@@ -35,25 +35,25 @@ router.get('/top-restaurants', async (req, res) => {
   const area = req.query.area || null;
   res.json(await query(
     `SELECT * FROM v_restaurant_performance
-      WHERE (? IS NULL OR area = ?)
-      ORDER BY revenue DESC LIMIT ?`, [area, area, limit]));
+      WHERE ($1::text IS NULL OR area = $1)
+      ORDER BY revenue DESC LIMIT $2`, [area, limit]));
 });
 
 // GET /api/admin/top-items?limit=10
 router.get('/top-items', async (req, res) => {
   const limit = intParam(req.query.limit, 10, 100);
-  res.json(await query('SELECT * FROM v_top_items ORDER BY sales_rank, item_id LIMIT ?', [limit]));
+  res.json(await query('SELECT * FROM v_top_items ORDER BY sales_rank, item_id LIMIT $1', [limit]));
 });
 
 // GET /api/admin/delivery-accuracy?days=30 -> actual vs formula vs ML model per day
 router.get('/delivery-accuracy', async (req, res) => {
   const days = intParam(req.query.days, 30, 366);
   const rows = await query(
-    'SELECT * FROM (SELECT * FROM v_delivery_accuracy ORDER BY sales_date DESC LIMIT ?) t ORDER BY sales_date', [days]);
+    'SELECT * FROM (SELECT * FROM v_delivery_accuracy ORDER BY sales_date DESC LIMIT $1) t ORDER BY sales_date', [days]);
   const [overall] = await query(
-    `SELECT ROUND(AVG(ABS(CAST(actual_minutes AS SIGNED) - CAST(estimated_minutes AS SIGNED))), 2) AS mae_formula,
-            ROUND(AVG(ABS(CAST(actual_minutes AS SIGNED) - CAST(predicted_minutes AS SIGNED))), 2) AS mae_model,
-            SUM(predicted_minutes IS NOT NULL) AS orders_with_model
+    `SELECT ROUND(AVG(ABS(actual_minutes - estimated_minutes)), 2) AS mae_formula,
+            ROUND(AVG(ABS(actual_minutes - predicted_minutes)), 2) AS mae_model,
+            COUNT(predicted_minutes) AS orders_with_model
        FROM orders WHERE status = 'delivered' AND predicted_minutes IS NOT NULL`);
   res.json({ overall, daily: rows });
 });
@@ -61,6 +61,8 @@ router.get('/delivery-accuracy', async (req, res) => {
 // ---- promotions CRUD ---------------------------------------------------------
 const PROMO_COLS = 'promo_id, code, restaurant_id, discount_type, discount_value, max_discount, min_order, valid_from, valid_to, usage_limit, times_used, is_active';
 const toDt = (v) => (v ? String(v).replace('T', ' ').slice(0, 19) : v);   // accept <input type=datetime-local>
+// Dates typed by the admin have no time zone: they are Pakistan time.
+const PKT = (param) => `${param}::timestamp AT TIME ZONE 'Asia/Karachi'`;
 const nullable = (v) => (v === '' || v === undefined ? null : v);
 
 // Promo amounts are whole rupees (flat value, cap, minimum order) and whole
@@ -76,7 +78,7 @@ function checkWholeRupees(b) {
 
 router.get('/promos', async (req, res) => {
   const rows = await query(`SELECT ${PROMO_COLS} FROM promotions ORDER BY valid_to DESC, code`);
-  res.json(rows.map((p) => ({ ...p, is_active: Boolean(p.is_active) })));
+  res.json(rows);
 });
 
 // POST /api/admin/promos  body: { code, discount_type, discount_value, valid_from, valid_to,
@@ -87,16 +89,17 @@ router.post('/promos', async (req, res) => {
   requireFields(b, ['code', 'discount_type', 'discount_value', 'valid_from', 'valid_to']);
   if (!['percent', 'flat'].includes(b.discount_type)) throw new HttpError(400, 'discount_type must be percent or flat');
   checkWholeRupees(b);
-  const r = await query(
+  const [created] = await query(
     `INSERT INTO promotions (code, restaurant_id, discount_type, discount_value, max_discount, min_order,
                              valid_from, valid_to, usage_limit, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES ($1, $2, $3, $4, $5, $6, ${PKT('$7')}, ${PKT('$8')}, $9, $10)
+     RETURNING promo_id`,
     [String(b.code).trim().toUpperCase(), nullable(b.restaurant_id), b.discount_type, Number(b.discount_value),
      nullable(b.max_discount), Number(b.min_order || 0), toDt(b.valid_from), toDt(b.valid_to),
      nullable(b.usage_limit), b.is_active !== false]
   );
-  const [p] = await query(`SELECT ${PROMO_COLS} FROM promotions WHERE promo_id = ?`, [r.insertId]);
-  res.status(201).json(p);
+  const [p] = await query(`SELECT ${PROMO_COLS} FROM promotions WHERE promo_id = $1`, [created.promo_id]);
+  res.status(201).json({ ...p, is_active: Number(p.is_active) });      // 1/0 here, as this endpoint always did
 });
 
 // PUT /api/admin/promos/:id  body: any promo fields (missing ones keep their value)
@@ -104,29 +107,30 @@ router.put('/promos/:id', async (req, res) => {
   const id = toId(req.params.id);
   const b = req.body;
   checkWholeRupees(b);
-  const r = await query(
+  const updated = await query(
     `UPDATE promotions SET
-        discount_value = COALESCE(?, discount_value), max_discount = COALESCE(?, max_discount),
-        min_order = COALESCE(?, min_order), valid_from = COALESCE(?, valid_from),
-        valid_to = COALESCE(?, valid_to), usage_limit = COALESCE(?, usage_limit),
-        is_active = COALESCE(?, is_active)
-      WHERE promo_id = ?`,
+        discount_value = COALESCE($1, discount_value), max_discount = COALESCE($2, max_discount),
+        min_order = COALESCE($3, min_order), valid_from = COALESCE(${PKT('$4')}, valid_from),
+        valid_to = COALESCE(${PKT('$5')}, valid_to), usage_limit = COALESCE($6, usage_limit),
+        is_active = COALESCE($7, is_active)
+      WHERE promo_id = $8
+      RETURNING promo_id`,
     [nullable(b.discount_value), nullable(b.max_discount), nullable(b.min_order), toDt(nullable(b.valid_from)),
      toDt(nullable(b.valid_to)), nullable(b.usage_limit), b.is_active === undefined ? null : Boolean(b.is_active), id]
   );
-  if (r.affectedRows === 0) throw new HttpError(404, 'Promo not found');
-  const [p] = await query(`SELECT ${PROMO_COLS} FROM promotions WHERE promo_id = ?`, [id]);
-  res.json({ ...p, is_active: Boolean(p.is_active) });
+  if (updated.length === 0) throw new HttpError(404, 'Promo not found');
+  const [p] = await query(`SELECT ${PROMO_COLS} FROM promotions WHERE promo_id = $1`, [id]);
+  res.json(p);
 });
 
 // DELETE /api/admin/promos/:id  -> 409 if orders used it (deactivate it instead)
 router.delete('/promos/:id', async (req, res) => {
   const id = toId(req.params.id);
   try {
-    const r = await query('DELETE FROM promotions WHERE promo_id = ?', [id]);
-    if (r.affectedRows === 0) throw new HttpError(404, 'Promo not found');
+    const deleted = await query('DELETE FROM promotions WHERE promo_id = $1 RETURNING promo_id', [id]);
+    if (deleted.length === 0) throw new HttpError(404, 'Promo not found');
   } catch (err) {
-    if (err.code === 'ER_ROW_IS_REFERENCED_2') throw new HttpError(409, 'Promo was used by orders; deactivate it instead');
+    if (isStillReferenced(err)) throw new HttpError(409, 'Promo was used by orders; deactivate it instead');
     throw err;
   }
   res.status(204).end();

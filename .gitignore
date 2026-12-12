@@ -12,6 +12,8 @@ __pycache__/
 
 # Trained ML models (regenerated from code)
 ml/models/*.joblib
+# ... except the one the optional FastAPI service (render.yaml) loads: 0.6 MB, no data in it
+!ml/models/eta_model.joblib
 
 # Generated data / OS / editor
 data/*.csv

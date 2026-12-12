@@ -1,0 +1,10 @@
+Loaded 94,194 delivered orders (2026-05-29 .. 2026-11-24)
+Train: 73,919 orders before 2026-10-20 | Test: 20,275 orders from 2026-10-20
+  LinearRegression            MAE 4.98 min   R2 0.604   (0.2s)
+  GradientBoostingRegressor   MAE 4.42 min   R2 0.660   (19.4s)
+  Formula at order time: 18 + 2.6*km  MAE 7.14 min   R2 0.268
+  API fallback: avg_prep + 4*km       MAE 5.60 min   R2 0.519
+Saved GradientBoostingRegressor for the optional FastAPI service: ml\models\eta_model.joblib
+Exported LinearRegression to eta_model_coefficients; predict_eta() vs scikit-learn on 200 orders: largest difference 0.050 min
+Backfilled predicted_minutes for 20,275 test-period orders (LinearRegression)
+Wrote docs\ml_results_pg.md in 23.1s total

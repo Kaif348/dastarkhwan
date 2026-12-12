@@ -1,5 +1,5 @@
 // Smoke test: calls EVERY endpoint at least once (happy path + key error cases).
-//   npm run test:smoke      (from server/; needs the DB and the demo users)
+//   npm --workspace server run test:smoke      (needs the DB and the demo users)
 // Everything the test creates is deleted at the end.
 const { start, stop, call, check, summary, query } = require('./helpers');
 
@@ -42,7 +42,7 @@ async function main() {
   await call('register phone without dash is normalised', 'POST', '/api/auth/register', {
     body: { full_name: 'Smoke Two', email: `w${email}`, phone: '03450000095', password: 'secret1', address: { line1: 'x', area: 'G-9' } },
     expect: 201, note: (d) => `customer ${d.user.customer_id}` }).then((r) => created.customers.push(r.data?.user?.customer_id));
-  const [stored] = await query('SELECT phone FROM users WHERE email = ?', [`w${email}`]);
+  const [stored] = await query('SELECT phone FROM users WHERE email = $1', [`w${email}`]);
   check('phone stored as 03XX-XXXXXXX', stored?.phone === '0345-0000095', stored?.phone);
   await call('register missing fields -> 400', 'POST', '/api/auth/register', { body: { email: 'a@b.c' }, expect: 400 });
 
@@ -104,23 +104,23 @@ async function main() {
   const welcome = await call('promo WELCOME10 valid', 'POST', '/api/promos/validate', {
     token: cust, body: { code: 'WELCOME10', restaurant_id: rid, subtotal: 2000 }, note: (d) => `discount Rs ${d.discount}` });
   check('WELCOME10 on Rs 2,000 = Rs 200 off (10%, whole rupees)', welcome.data?.discount === 200, String(welcome.data?.discount));
-  await call('promo below its Rs minimum -> 400 (SIGNAL)', 'POST', '/api/promos/validate', {
+  await call('promo below its Rs minimum -> 400 (RAISE)', 'POST', '/api/promos/validate', {
     token: cust, body: { code: 'WELCOME10', restaurant_id: rid, subtotal: 500 }, expect: 400 });
-  await call('promo expired -> 400 (SIGNAL)', 'POST', '/api/promos/validate', {
+  await call('promo expired -> 400 (RAISE)', 'POST', '/api/promos/validate', {
     token: cust, body: { code: 'SAVE200', restaurant_id: rid, subtotal: 3000 }, expect: 400 });
-  await call('promo unknown -> 400 (SIGNAL)', 'POST', '/api/promos/validate', {
+  await call('promo unknown -> 400 (RAISE)', 'POST', '/api/promos/validate', {
     token: cust, body: { code: 'NOPE', restaurant_id: rid, subtotal: 3000 }, expect: 400 });
 
   console.log('\n=== orders ===');
   const items = [{ item_id: main.item_id, qty: 2 }, { item_id: side.item_id, qty: 1 }];
-  const placed = await call('place order (CALL place_order)', 'POST', '/api/orders', {
+  const placed = await call('place order (place_order function)', 'POST', '/api/orders', {
     token: cust, body: { restaurant_id: rid, address_id: addressId, items, payment_method: 'card' }, expect: 201,
     note: (d) => `order ${d.order_id}, total ${d.total}, predicted ${d.predicted_minutes} min (${d.eta_source})` });
   const oid = placed.data?.order_id;
   created.orders.push(oid);
   check('predicted_minutes saved', placed.data?.predicted_minutes > 0, String(placed.data?.predicted_minutes));
   const foreign = (await call('restaurant 1 menu', 'GET', '/api/restaurants/1')).data.menu[0];
-  await call('item from another restaurant -> 400 (SIGNAL)', 'POST', '/api/orders', {
+  await call('item from another restaurant -> 400 (RAISE)', 'POST', '/api/orders', {
     token: cust, body: { restaurant_id: rid, address_id: addressId, items: [{ item_id: foreign.item_id }], payment_method: 'card' }, expect: 400 });
   await call('order as owner -> 403', 'POST', '/api/orders', { token: owner, body: {}, expect: 403 });
   await call('my orders', 'GET', '/api/orders/mine', { token: cust, note: (d) => `${d.length} orders, newest ${d[0].order_id}` });
@@ -131,9 +131,9 @@ async function main() {
     `Rs ${d.delivery_fee} for ${d.distance_km} km`);
   check('all order amounts are whole rupees', [d.subtotal, d.discount, d.delivery_fee, d.total].every(Number.isInteger),
     `sub ${d.subtotal}, disc ${d.discount}, fee ${d.delivery_fee}, total ${d.total}`);
-  // Pakistan time: the pooled sessions run at UTC+5, so placed_at is Karachi wall-clock time.
-  const [clock] = await query('SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS offset_min, @@session.time_zone AS tz');
-  check('MySQL session clock is PKT (UTC+5)', clock.offset_min === 300, `${clock.tz}, offset ${clock.offset_min} min`);
+  // Pakistan time: the database is set to Asia/Karachi (schema.sql), so sessions run at UTC+5.
+  const [clock] = await query("SELECT EXTRACT(TIMEZONE FROM now())::int / 60 AS offset_min, current_setting('TimeZone') AS tz");
+  check('database session clock is PKT (UTC+5)', clock.offset_min === 300, `${clock.tz}, offset ${clock.offset_min} min`);
   // Read both as plain wall-clock times: placed_at vs "UTC now + 5 h" must be within 2 minutes.
   const pktNowMs = Date.now() + 5 * 3600 * 1000;
   const placedMs = Date.parse(String(d.placed_at).replace(' ', 'T') + 'Z');
@@ -225,6 +225,18 @@ async function main() {
   await call('delete promo', 'DELETE', `/api/admin/promos/${promo.data.promo_id}`, { token: admin, expect: 204 });
   await call('delete used promo -> 409', 'DELETE', '/api/admin/promos/1', { token: admin, expect: 409 });
 
+  console.log('\n=== PostgreSQL version: same behaviour as MySQL ===');
+  await call('login ignores upper/lower case', 'POST', '/api/auth/login', { body: { email: 'Customer@Demo.Test', password: PW } });
+  await call('promo code in lower case is accepted', 'POST', '/api/promos/validate', {
+    token: cust, body: { code: 'welcome10', restaurant_id: rid, subtotal: 2000 }, note: (d) => `discount Rs ${d.discount}` });
+  const up = await call('search ignores upper/lower case', 'GET', `/api/restaurants?search=${encodeURIComponent(term.toUpperCase())}`, { note: (d) => `${d.length} rows` });
+  check('   same result as before', JSON.stringify(up.data) === JSON.stringify(sr.data));
+  check('estimate uses the model in the database', placed.data?.eta_source === 'ml', placed.data?.eta_source);
+  await call('delivery estimate without address_id (default address)', 'POST', '/api/delivery-estimate', {
+    token: cust, body: { restaurant_id: rid }, note: (d) => `${d.minutes} min via ${d.source}` });
+  await call('wrong type in the body -> 400, not 500', 'POST', '/api/orders', {
+    token: cust, body: { restaurant_id: 'abc', address_id: addressId, items, payment_method: 'card' }, expect: 400 });
+
   console.log('\n=== misc ===');
   await call('unknown route -> 404', 'GET', '/api/nope', { expect: 404 });
   await call('admin token works for /me', 'GET', '/api/me', { token: admin, note: (d) => d.role });
@@ -232,13 +244,13 @@ async function main() {
 
 async function cleanup() {
   // Remove everything this test created (children first).
-  if (created.reviewOrder) await query('DELETE FROM reviews WHERE order_id = ? AND comment = ?', [created.reviewOrder, 'smoke test']);
-  for (const id of created.menuItems.filter(Boolean)) await query('DELETE FROM menu_items WHERE item_id = ?', [id]);
-  for (const id of created.orders.filter(Boolean)) await query('DELETE FROM orders WHERE order_id = ?', [id]);
+  if (created.reviewOrder) await query('DELETE FROM reviews WHERE order_id = $1 AND comment = $2', [created.reviewOrder, 'smoke test']);
+  for (const id of created.menuItems.filter(Boolean)) await query('DELETE FROM menu_items WHERE item_id = $1', [id]);
+  for (const id of created.orders.filter(Boolean)) await query('DELETE FROM orders WHERE order_id = $1', [id]);
   for (const id of created.customers.filter(Boolean)) {
     // a customer is a users row; their addresses cascade, their orders must go first
-    await query('DELETE FROM orders WHERE customer_id = ?', [id]);
-    await query("DELETE FROM users WHERE user_id = ? AND role = 'customer'", [id]);
+    await query('DELETE FROM orders WHERE customer_id = $1', [id]);
+    await query("DELETE FROM users WHERE user_id = $1 AND role = 'customer'", [id]);
   }
 }
 

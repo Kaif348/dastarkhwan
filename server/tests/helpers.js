@@ -2,7 +2,7 @@
 // The app is started in-process on a random free port, so no server has to be
 // running and nothing is left behind when the test ends.
 const app = require('../src/app');
-const { pool, query } = require('../src/db');
+const { close, query } = require('../src/db');
 
 const results = [];
 let base = null;
@@ -15,7 +15,7 @@ async function start() {
 
 async function stop() {
   await new Promise((resolve) => server.close(resolve));
-  await pool.end();
+  await close();
 }
 
 // Call the API and record PASS/FAIL against the expected HTTP status.

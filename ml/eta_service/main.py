@@ -1,5 +1,7 @@
 """
-ETA prediction service (FastAPI).
+ETA prediction service (FastAPI). OPTIONAL: without it the API uses the SQL function
+predict_eta() (db/postgres/ml.sql). With it, customers get the slightly better
+gradient-boosting model.
 
 Start (from the project root):
     python -m uvicorn main:app --app-dir ml/eta_service --port 8001
@@ -10,8 +12,9 @@ Endpoints
        body: {"distance_km": 3.2, "hour": 19, "day_of_week": 4, "is_weekend": 0,
               "avg_prep_minutes": 17, "items_count": 3, "current_load": 2}
 
-The Express API calls /predict with a 1.5 s timeout and falls back to a
-formula if this service is down, so the shop keeps working without it.
+The Express API calls /predict when ETA_SERVICE_URL is set, with a short timeout, and
+falls back to SQL if this service is down, so the shop keeps working without it.
+Deploying it for free: docs/DEPLOY_NEON_VERCEL.md
 """
 from pathlib import Path
 

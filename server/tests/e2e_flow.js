@@ -1,7 +1,7 @@
 // END-TO-END CHECKPOINT (API level), exactly the brief's story:
 //   customer logs in -> places order -> owner accepts (rider assigned) ->
 //   preparing -> ready -> rider picked_up -> delivered -> customer reviews
-//   npm run test:e2e        (from server/)
+//   npm --workspace server run test:e2e
 // The order stays in the database afterwards (it is a real, completed order).
 const { start, stop, call, check, summary, query } = require('./helpers');
 
@@ -26,7 +26,7 @@ async function main() {
   //    a second login must see the same list; a stale token must be rejected (401),
   //    which the client turns into "session expired, log in again".
   const [dbAddr] = await query(
-    `SELECT COUNT(*) AS n, SUM(a.is_default) AS defaults FROM addresses a
+    `SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE a.is_default) AS defaults FROM addresses a
        JOIN users u ON u.user_id = a.customer_id WHERE u.email = 'customer@demo.test'`);
   check('0a. seed: demo customer has a default address', Number(dbAddr.n) >= 1 && Number(dbAddr.defaults) >= 1,
     `${dbAddr.n} address(es), ${dbAddr.defaults} default`);
@@ -68,9 +68,9 @@ async function main() {
   check('   rider freed', after.rider.status === 'available');
 
   // 7. review
-  const [before] = await query('SELECT rating_count FROM restaurants WHERE restaurant_id = ?', [rid]);
+  const [before] = await query('SELECT rating_count FROM restaurants WHERE restaurant_id = $1', [rid]);
   await call('7. customer reviews', 'POST', `/api/orders/${oid}/review`, { token: cust, body: { rating: 5, comment: 'E2E: hot and fast!' }, expect: 201 });
-  const [afterR] = await query('SELECT rating_avg, rating_count FROM restaurants WHERE restaurant_id = ?', [rid]);
+  const [afterR] = await query('SELECT rating_avg, rating_count FROM restaurants WHERE restaurant_id = $1', [rid]);
   check('   restaurant rating_count +1 (trigger)', afterR.rating_count === before.rating_count + 1, `${before.rating_count} -> ${afterR.rating_count}, avg ${afterR.rating_avg}`);
 
   // final picture

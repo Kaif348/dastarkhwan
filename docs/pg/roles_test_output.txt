@@ -1,0 +1,47 @@
+Database: food_delivery on 127.0.0.1
+setup account is a superuser: False (on Neon it never is)
+
+=== customer_role  (login: fd_customer) ===
+   grant: EXECUTE ON check_promo
+   grant: EXECUTE ON place_order
+   grant: INSERT ON reviews
+   grant: SELECT ON v_restaurant_menu
+   PASS  expect allow | browse the menu view                             -> allowed (2 row(s))
+   PASS  expect allow | check a promo via function                       -> allowed (1 row(s))
+   PASS  expect deny  | read other customers' data (users table)         -> DENIED 42501 permission denied for table users
+   PASS  expect deny  | insert an order directly (bypassing place_order) -> DENIED 42501 permission denied for table orders
+   PASS  expect deny  | assign a rider (not their function)              -> DENIED 42501 permission denied for function assign_rider
+
+=== owner_role  (login: fd_owner) ===
+   grant: EXECUTE ON assign_rider
+   grant: SELECT ON menu_category
+   grant: INSERT, SELECT, UPDATE ON menu_items
+   grant: SELECT (order_id, restaurant_id, rider_id, status) ON orders
+   grant: UPDATE (status) ON orders
+   grant: SELECT ON v_active_orders
+   grant: SELECT ON v_daily_sales
+   grant: SELECT ON v_restaurant_menu
+   PASS  expect allow | live orders view                                 -> allowed (0 row(s))
+   PASS  expect allow | read allowed order columns                       -> allowed (1 row(s))
+   PASS  expect deny  | change an order total (column not granted)       -> DENIED 42501 permission denied for table orders
+   PASS  expect deny  | read payments                                    -> DENIED 42501 permission denied for table payments
+
+=== rider_role  (login: fd_rider) ===
+   grant: SELECT (order_id, rider_id, status) ON orders
+   grant: UPDATE (status) ON orders
+   grant: SELECT (rider_id, status) ON riders
+   grant: UPDATE (lat, lng) ON riders
+   grant: SELECT ON v_active_orders
+   PASS  expect allow | live orders view                                 -> allowed (0 row(s))
+   PASS  expect allow | update own location columns                      -> allowed (0 row(s))
+   PASS  expect deny  | read the menu table                              -> DENIED 42501 permission denied for table menu_items
+   PASS  expect deny  | change rider status column (not granted)         -> DENIED 42501 permission denied for table riders
+
+=== admin_role  (login: fd_admin) ===
+   grant: SELECT on every table and view; INSERT, UPDATE, DELETE on promotions
+   PASS  expect allow | KPI view                                         -> allowed (1 row(s))
+   PASS  expect allow | manage promotions                                -> allowed (1 row(s))
+   PASS  expect deny  | delete business data                             -> DENIED 42501 permission denied for table orders
+   PASS  expect deny  | drop a table                                     -> DENIED 42501 must be owner of table reviews
+
+17/17 passed (test logins dropped)
