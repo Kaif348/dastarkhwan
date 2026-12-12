@@ -1,5 +1,5 @@
 // Seed the 4 demo logins (password Demo@123). Safe to re-run: upserts by email.
-//   node seed_demo_users.js        (from server/)
+//   npm --workspace server run seed        (also part of npm run db:seed)
 //
 //   customer@demo.test -> the customer with the most delivered orders (has history);
 //                         that generated users row gets this email + a password
@@ -8,24 +8,25 @@
 //   rider@demo.test    -> an available rider, moved to that restaurant's location
 //                         so assign_rider picks them first (nearest rider)
 //   admin@demo.test    -> administrator
-const bcrypt = require('bcrypt');
-const { pool, query } = require('./src/db');
+const bcrypt = require('bcryptjs');
+const { transaction, close } = require('./src/db');
 const { CENTRE } = require('./src/areas');
 
 const PASSWORD = 'Demo@123';
 
-async function main() {
+async function seed(query) {
   const hash = await bcrypt.hash(PASSWORD, 10);
 
   // Keep the same demo customer on re-runs; otherwise the generated customer
-  // with the most delivered orders.
+  // with the most delivered orders. (LIKE needs COLLATE "C": the email column
+  // ignores case, and PostgreSQL 17 cannot pattern-match with such a collation.)
   const [existingCustomer] = await query(`SELECT user_id, full_name FROM users WHERE email = 'customer@demo.test'`);
   const [customer] = existingCustomer ? [existingCustomer] : await query(
     `SELECT u.user_id, u.full_name FROM users u JOIN orders o ON o.customer_id = u.user_id
-      WHERE u.role = 'customer' AND o.status = 'delivered' AND u.email NOT LIKE '%@tests.invalid'
+      WHERE u.role = 'customer' AND o.status = 'delivered' AND u.email COLLATE "C" NOT LIKE '%@tests.invalid'
       GROUP BY u.user_id, u.full_name ORDER BY COUNT(*) DESC, u.user_id LIMIT 1`
   );
-  await query(`UPDATE users SET email = 'customer@demo.test', password_hash = ? WHERE user_id = ?`,
+  await query(`UPDATE users SET email = 'customer@demo.test', password_hash = $1 WHERE user_id = $2`,
     [hash, customer.user_id]);
 
   // Checkout needs a delivery address ("Deliver to"). Every generated customer has
@@ -33,16 +34,17 @@ async function main() {
   // customer has none, add a default Home address in G-11; if they have some but
   // none is marked default, mark the first one.
   const [addr] = await query(
-    'SELECT COUNT(*) AS n, SUM(is_default) AS defaults, MIN(address_id) AS first_id FROM addresses WHERE customer_id = ?',
+    `SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE is_default) AS defaults, MIN(address_id) AS first_id
+       FROM addresses WHERE customer_id = $1`,
     [customer.user_id]);
-  if (Number(addr.n) === 0) {
+  if (addr.n === 0) {
     await query(
       `INSERT INTO addresses (customer_id, label, line1, area, lat, lng, is_default)
-       VALUES (?, 'Home', 'House 1, Street 1, G-11/2', 'G-11', ?, ?, TRUE)`,
+       VALUES ($1, 'Home', 'House 1, Street 1, G-11/2', 'G-11', $2, $3, TRUE)`,
       [customer.user_id, CENTRE['G-11'].lat, CENTRE['G-11'].lng]);
     console.log('demo customer had no address: added a default Home address in G-11');
-  } else if (Number(addr.defaults) === 0) {
-    await query('UPDATE addresses SET is_default = TRUE WHERE address_id = ?', [addr.first_id]);
+  } else if (addr.defaults === 0) {
+    await query('UPDATE addresses SET is_default = TRUE WHERE address_id = $1', [addr.first_id]);
   }
   const [restaurant] = await query(
     `SELECT r.restaurant_id, r.name, r.lat, r.lng FROM restaurants r JOIN orders o ON o.restaurant_id = r.restaurant_id
@@ -52,10 +54,13 @@ async function main() {
   // Keep the same rider on re-runs; otherwise pick the first available one.
   const [existingRider] = await query(`SELECT rider_id FROM users WHERE email = 'rider@demo.test'`);
   const [rider] = existingRider
-    ? await query('SELECT rider_id, full_name FROM riders WHERE rider_id = ?', [existingRider.rider_id])
+    ? await query('SELECT rider_id, full_name FROM riders WHERE rider_id = $1', [existingRider.rider_id])
     : await query(`SELECT rider_id, full_name FROM riders WHERE status = 'available' AND full_name NOT LIKE 'TST %'
                     ORDER BY rider_id LIMIT 1`);
-  await query(`UPDATE riders SET lat = ?, lng = ?, status = IF(status = 'offline', 'available', status) WHERE rider_id = ?`,
+  await query(
+    `UPDATE riders SET lat = $1, lng = $2,
+            status = CASE WHEN status = 'offline' THEN 'available' ELSE status END
+      WHERE rider_id = $3`,
     [restaurant.lat, restaurant.lng, rider.rider_id]);
 
   // Staff logins: upsert by email (users.email is UNIQUE).
@@ -67,9 +72,9 @@ async function main() {
   for (const [email, role, fullName, restaurantId, riderId] of staff) {
     await query(
       `INSERT INTO users (full_name, email, password_hash, role, restaurant_id, rider_id)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), password_hash = VALUES(password_hash),
-         role = VALUES(role), restaurant_id = VALUES(restaurant_id), rider_id = VALUES(rider_id)`,
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, password_hash = EXCLUDED.password_hash,
+         role = EXCLUDED.role, restaurant_id = EXCLUDED.restaurant_id, rider_id = EXCLUDED.rider_id`,
       [fullName, email, hash, role, restaurantId, riderId]
     );
   }
@@ -80,11 +85,8 @@ async function main() {
     { email: 'rider@demo.test', role: 'rider', linked_to: rider.full_name, id: rider.rider_id },
     { email: 'admin@demo.test', role: 'admin', linked_to: 'Administrator', id: '-' },
   ]);
-  await pool.end();
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  await pool.end();
-  process.exit(1);
-});
+transaction(seed)
+  .catch((err) => { console.error(err.message); process.exitCode = 1; })
+  .finally(close);

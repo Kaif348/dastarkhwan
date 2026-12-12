@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
-from db_util import connect  # noqa: E402  (reads db/local.cnf, never prints it)
+from db_util import connect  # noqa: E402  (DATABASE_URL, never printed)
 
 MAX_KM = 3.5   # points are spread with sigma ~0.65 km, so 3.5 km is > 5 sigma
 
@@ -25,7 +25,7 @@ CENTRE = {a["name"]: (a["lat"], a["lng"]) for a in cfg["areas"]}
 
 
 def km(lat1, lng1, lat2, lng2):
-    """Haversine distance, the same formula as fn_distance_km in procedures.sql."""
+    """Haversine distance, the same formula as fn_distance_km in functions.sql."""
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp, dl = p2 - p1, math.radians(lng2 - lng1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2

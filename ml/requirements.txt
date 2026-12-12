@@ -1,10 +1,9 @@
-# ML slice (S8 fbt.py, S9 train_eta.py, eta_service). Install:
-#   python -m pip install -r ml/requirements.txt
-PyMySQL==1.1.1
-cryptography>=43
+# Everything the Python scripts need (data/, ml/ and the Python tests):
+#   python -m venv .venv
+#   .venv\Scripts\python -m pip install -r ml/requirements.txt
+# The optional FastAPI service has its own shorter list: ml/eta_service/requirements.txt
+-r ../data/requirements.txt
 pandas>=2.2
-scikit-learn>=1.5
+scikit-learn==1.10.0        # pinned: a saved model must be loaded by the version that wrote it
 mlxtend>=0.23
 joblib>=1.4
-fastapi>=0.115
-uvicorn>=0.30

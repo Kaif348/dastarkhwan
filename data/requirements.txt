@@ -1,2 +1,2 @@
-PyMySQL==1.1.1
-cryptography>=43  # PyMySQL needs it for MySQL 8 caching_sha2_password first login (db/tests/test_roles.py)
+psycopg[binary]>=3.2
+python-dotenv>=1.0

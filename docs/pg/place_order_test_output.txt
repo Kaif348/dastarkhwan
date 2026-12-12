@@ -1,0 +1,32 @@
+Database: food_delivery on 127.0.0.1
++----+--------+------------------------------------------------------------------------+-------------------------------------------------------------+-------------------------------------------------------------+
+| n  | result | test_name                                                              | expected                                                    | actual                                                      |
++----+--------+------------------------------------------------------------------------+-------------------------------------------------------------+-------------------------------------------------------------+
+| 1  | PASS   | T1 success: valid order + promo                                        | success                                                     | success                                                     |
+| 2  | PASS   | T1a order row created as placed                                        | condition true                                              | order created, status=placed                                |
+| 3  | PASS   | T1b subtotal Rs 1,100, discount Rs 110, total = sub - disc + fee       | condition true                                              | sub=1100.00 disc=110.00 fee=61.00 total=1051.00 km=0.73     |
+| 4  | PASS   | T1h fee = Rs 50 + Rs 15/km, rounded to whole rupees                    | condition true                                              | fee=61.00 for 0.73 km                                       |
+| 5  | PASS   | T1c 2 line items with price snapshot                                   | condition true                                              | 2 items, sum=1100.00                                        |
+| 6  | PASS   | T1d card payment recorded as paid                                      | condition true                                              | card paid 1051.00                                           |
+| 7  | PASS   | T1e promo usage incremented to 1                                       | condition true                                              | times_used=1                                                |
+| 8  | PASS   | T1g promo_redemption row written for the order                         | condition true                                              | 1 redemption row(s)                                         |
+| 9  | PASS   | T1f trigger wrote history NULL -> placed                               | condition true                                              | 1 history row(s)                                            |
+| 10 | PASS   | T2 closed restaurant                                                   | Restaurant is closed                                        | Restaurant is closed (hours 07:34-08:34)                    |
+| 11 | PASS   | T3 item from another restaurant                                        | does not belong to this restaurant                          | Item 2575 does not belong to this restaurant                |
+| 12 | PASS   | T4 unavailable item                                                    | is not available                                            | Item 2574 is not available right now                        |
+| 13 | PASS   | T5 expired promo                                                       | Promo code has expired                                      | Promo code has expired                                      |
+| 14 | PASS   | T6a single-use promo: first use OK                                     | success                                                     | success                                                     |
+| 15 | PASS   | T6b single-use promo: second use refused                               | usage limit reached                                         | Promo code usage limit reached                              |
+| 16 | PASS   | T7 below min order (Rs 300 < Rs 1,000)                                 | Subtotal Rs 300 is below the restaurant minimum of Rs 1,000 | Subtotal Rs 300 is below the restaurant minimum of Rs 1,000 |
+| 17 | PASS   | T9 a non-customer user cannot place an order                           | Customer not found                                          | Customer not found                                          |
+| 18 | PASS   | T8a only the 2 successful orders exist                                 | condition true                                              | 2 orders for test customer                                  |
+| 19 | PASS   | T8c exactly 2 redemptions (no redemption for failed calls)             | condition true                                              | 2 redemption(s)                                             |
+| 20 | PASS   | T8b failed promo attempts did not consume uses                         | condition true                                              | TST_EXPIRED=0,TST_OK=1,TST_ONCE=1                           |
+| 21 | PASS   | T10 promo codes ignore upper/lower case (collation ci_ai, as in MySQL) | success                                                     | success                                                     |
+| 22 | PASS   | T11 cart line without an item_id                                       | Every item needs an item_id                                 | Every item needs an item_id                                 |
++----+--------+------------------------------------------------------------------------+-------------------------------------------------------------+-------------------------------------------------------------+
++--------+--------+-------+
+| passed | failed | total |
++--------+--------+-------+
+| 22     | 0      | 22    |
++--------+--------+-------+

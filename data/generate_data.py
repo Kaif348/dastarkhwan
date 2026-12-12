@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Seeded synthetic data generator for the food_delivery database.
+Seeded synthetic data generator (PostgreSQL).
 
 Usage:
-    python -m pip install -r data/requirements.txt
-    python data/generate_data.py            # 100k orders (default)
+    npm run db:seed                         # this script + demo logins + ML
+    python data/generate_data.py            # only the data, 100k orders (default)
     python data/generate_data.py --orders 5000
 
-Credentials come from db/local.cnf (git-ignored), the same file the mysql CLI uses.
-Same seed -> byte-for-byte the same data on every run.
+The database is DATABASE_URL (server/.env): the local cluster or Neon.
+Same seed -> the same data on every run, and the same data as the MySQL version.
 
 Realism rules built in (each one is checked by data/realism_checks.sql):
   R1 hour of day     : lunch (12-14h) and dinner (19-21h) peaks, quiet nights
@@ -28,7 +28,6 @@ from data/areas.json. Restaurants, addresses and riders are placed near their ar
 centre and clamped to lat 33.55-33.75, lng 72.95-73.15 (checked by data/check_areas.py).
 """
 import argparse
-import configparser
 import json
 import math
 import random
@@ -37,20 +36,18 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import pymysql
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ml"))
+from db_util import connect, target   # noqa: E402
 import pakistani_names as pk   # data/pakistani_names.py: names, fake mobiles, street lines
 
 SEED = 42
 ROOT = Path(__file__).resolve().parent.parent
-CNF_PATH = ROOT / "db" / "local.cnf"
-DB_NAME = "food_delivery"
 
 N_CUSTOMERS = 8_000
 N_RESTAURANTS = 200
 N_RIDERS = 350
 START = datetime(2026, 5, 29)          # 180 days ending 2026-11-24 23:59
 DAYS = 180
-BATCH = 5_000
 
 # Delivery areas: 7 Islamabad sectors + Saddar (Rawalpindi), with approximate real
 # centres. One shared file, so the API uses exactly the same list (server/src/areas.js).
@@ -165,18 +162,6 @@ COMMENTS = {
 
 
 # --------------------------------------------------------------------------- helpers
-def read_cnf(path: Path) -> dict:
-    """Parse the [client] section of a MySQL option file."""
-    if not path.exists():
-        sys.exit(f"Missing {path}. Copy credentials into it first (see README).")
-    cp = configparser.RawConfigParser(allow_no_value=True)   # Raw: no % interpolation
-    cp.read(path, encoding="utf-8-sig")
-    c = cp["client"]
-    strip = lambda v: v.strip().strip('"').strip("'") if v else v
-    return {"host": strip(c.get("host", "127.0.0.1")), "port": int(c.get("port", 3306)),
-            "user": strip(c.get("user")), "password": strip(c.get("password", ""))}
-
-
 def haversine_km(lat1, lng1, lat2, lng2) -> float:
     r = 6371.0
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -204,10 +189,10 @@ def hm(minutes: int) -> str:
 
 
 # Both formulas must give EXACTLY what place_order stores. place_order works on
-# distance_km as stored (DECIMAL(6,2), i.e. whole hundredths of a km) and MySQL's
+# distance_km as stored (DECIMAL(6,2), i.e. whole hundredths of a km) and SQL's
 # ROUND() rounds halves up. So: use the distance in whole hundredths and integer
 # arithmetic (adding half the divisor before // = round half up). Python's round()
-# would round halves to even (52.5 -> 52) and disagree with MySQL (53).
+# would round halves to even (52.5 -> 52) and disagree with SQL (53).
 def delivery_fee(km: float) -> int:                # Rs 50 + Rs 15 per km
     km_100 = round(km * 100)                       # km is already rounded to 2 decimals: 2.35 -> 235
     return (5000 + 15 * km_100 + 50) // 100
@@ -529,66 +514,66 @@ def cum(weights):
 LOAD_ORDER = ["users", "restaurants", "cuisine", "restaurant_cuisine", "addresses", "riders",
               "menu_items", "promotions", "orders", "promo_redemption", "order_items",
               "order_status_history", "payments", "reviews"]
+IDENTITY_COLUMNS = {"users": "user_id", "restaurants": "restaurant_id", "cuisine": "cuisine_id",
+                    "addresses": "address_id", "riders": "rider_id", "menu_items": "item_id",
+                    "promotions": "promo_id", "orders": "order_id"}
 
 
 def load(tables: dict):
-    conn = pymysql.connect(**read_cnf(CNF_PATH), database=DB_NAME, charset="utf8mb4", autocommit=False)
-    try:
-        with conn.cursor() as cur:
-            # Tell the triggers (S3) this is a historical bulk load: skip transition
-            # checks and auto-history, because we insert the real history ourselves.
-            cur.execute("SET @loading_history = 1")
+    with connect() as conn, conn.cursor() as cur:        # one transaction: all of it or nothing
+        # Tell the triggers this is a historical bulk load: skip transition checks and
+        # auto-history, because we insert the real history ourselves. SET LOCAL ends with
+        # this transaction, so no later session can inherit it.
+        cur.execute("SET LOCAL app.loading_history = '1'")
 
-            # Empty everything so the script is re-runnable. FK checks are off ONLY
-            # for TRUNCATE (MySQL refuses to truncate a referenced table otherwise).
-            cur.execute("SET FOREIGN_KEY_CHECKS = 0")
-            # users here holds the generated customers; the demo logins (staff +
-            # customer@demo.test) are added by server/seed_demo_users.js, and
-            # item_association (ML rules) by ml/fbt.py, after a reload.
-            for t in ["item_association"] + list(reversed(LOAD_ORDER)):
-                cur.execute(f"TRUNCATE TABLE {t}")
-            cur.execute("SET FOREIGN_KEY_CHECKS = 1")      # inserts below ARE FK-checked
+        # Empty everything so the script is re-runnable. PostgreSQL truncates tables that
+        # reference each other when they are named in ONE statement; no FK check is off.
+        # users here holds the generated customers; the demo logins (staff +
+        # customer@demo.test) are added by server/seed_demo_users.js, and
+        # item_association (ML rules) by ml/fbt.py, after a reload.
+        cur.execute(f"TRUNCATE TABLE item_association, {', '.join(LOAD_ORDER)} RESTART IDENTITY")
 
-            for t in LOAD_ORDER:
-                rows, cols = tables[t]
-                ph = ", ".join(["%s"] * len(cols.split(",")))
-                sql = f"INSERT INTO {t} ({cols}) VALUES ({ph})"
-                t1 = time.perf_counter()
-                for i in range(0, len(rows), BATCH):
-                    cur.executemany(sql, rows[i:i + BATCH])
-                print(f"  loaded {t:<22} {len(rows):>8,} rows  {time.perf_counter() - t1:6.1f}s")
+        for t in LOAD_ORDER:
+            rows, cols = tables[t]
+            t1 = time.perf_counter()
+            # COPY streams all rows in one command: much faster than INSERT, above all over
+            # the internet. It may write the id columns although they are GENERATED ALWAYS.
+            with cur.copy(f"COPY {t} ({cols}) FROM STDIN") as copy:
+                for row in rows:
+                    copy.write_row(row)
+            print(f"  loaded {t:<22} {len(rows):>8,} rows  {time.perf_counter() - t1:6.1f}s", flush=True)
 
-            # Ratings cache (normally maintained by the reviews trigger).
-            cur.execute("""
-                UPDATE restaurants r
-                JOIN (SELECT o.restaurant_id, ROUND(AVG(v.rating), 2) AS a, COUNT(*) AS c
-                        FROM reviews v JOIN orders o ON o.order_id = v.order_id
-                       GROUP BY o.restaurant_id) x ON x.restaurant_id = r.restaurant_id
-                   SET r.rating_avg = x.a, r.rating_count = x.c""")
-            # Typical kitchen time per restaurant = average minutes from placed to ready.
-            cur.execute("""
-                UPDATE restaurants r
-                JOIN (SELECT o.restaurant_id,
-                             ROUND(AVG(TIMESTAMPDIFF(SECOND, o.placed_at, h.changed_at)) / 60) AS m
-                        FROM orders o
-                        JOIN order_status_history h ON h.order_id = o.order_id AND h.new_status = 'ready'
-                       GROUP BY o.restaurant_id) x ON x.restaurant_id = r.restaurant_id
-                   SET r.avg_prep_minutes = x.m""")
-            cur.execute("SET @loading_history = NULL")
-        conn.commit()
+        # COPY with explicit ids does not move the identity counters: set them to the highest
+        # id, so the next order gets the next number.
+        for t, col in IDENTITY_COLUMNS.items():
+            cur.execute(f"SELECT setval(pg_get_serial_sequence('{t}', '{col}'), (SELECT MAX({col}) FROM {t}))")
 
-        with conn.cursor() as cur:
-            print("\nRow counts:")
-            for t in LOAD_ORDER:
-                cur.execute(f"SELECT COUNT(*) FROM {t}")
-                print(f"  {t:<22} {cur.fetchone()[0]:>8,}")
-            cur.execute("ANALYZE TABLE " + ", ".join(LOAD_ORDER))   # fresh optimizer stats
-            cur.fetchall()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+        # Ratings cache (normally maintained by the reviews trigger).
+        cur.execute("""
+            UPDATE restaurants r
+               SET rating_avg = x.a, rating_count = x.c
+              FROM (SELECT o.restaurant_id, ROUND(AVG(v.rating), 2) AS a, COUNT(*) AS c
+                      FROM reviews v JOIN orders o ON o.order_id = v.order_id
+                     GROUP BY o.restaurant_id) x
+             WHERE x.restaurant_id = r.restaurant_id""")
+        # Typical kitchen time per restaurant = average minutes from placed to ready.
+        cur.execute("""
+            UPDATE restaurants r
+               SET avg_prep_minutes = x.m
+              FROM (SELECT o.restaurant_id,
+                           ROUND(AVG(EXTRACT(EPOCH FROM h.changed_at - o.placed_at)) / 60) AS m
+                      FROM orders o
+                      JOIN order_status_history h ON h.order_id = o.order_id AND h.new_status = 'ready'
+                     GROUP BY o.restaurant_id) x
+             WHERE x.restaurant_id = r.restaurant_id""")
+
+    with connect(autocommit=True) as conn, conn.cursor() as cur:
+        print("\nRow counts:")
+        for t in LOAD_ORDER:
+            print(f"  {t:<22} {cur.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0]:>8,}")
+        cur.execute("VACUUM (ANALYZE)" + " " + ", ".join(LOAD_ORDER))      # fresh optimizer statistics
+        size = cur.execute("SELECT pg_size_pretty(pg_database_size(current_database()))").fetchone()[0]
+        print(f"  database size          {size:>8}")
 
 
 def main():
@@ -598,7 +583,7 @@ def main():
     t0 = time.perf_counter()
     print(f"Generating {args.orders:,} orders (seed={SEED}) ...")
     tables = generate(args.orders)
-    print(f"  generated in {time.perf_counter() - t0:.1f}s\nLoading into {DB_NAME} ...")
+    print(f"  generated in {time.perf_counter() - t0:.1f}s\nLoading into {target()} ...")
     load(tables)
     print(f"\nDone in {time.perf_counter() - t0:.1f}s")
 
