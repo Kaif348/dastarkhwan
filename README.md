@@ -14,6 +14,7 @@ model that runs inside the database.
 | Admin | `admin@demo.test` | `Demo@123` |
 
 This is the **PostgreSQL version** (branch `postgres`). The original **MySQL version** is on branch `main`.
+Both have the same frontend.
 [What changed and why](docs/mysql_vs_postgres.md)
 
 ## Screenshots
@@ -25,7 +26,7 @@ This is the **PostgreSQL version** (branch `postgres`). The original **MySQL ver
 | ![Owner board](docs/screenshots/pg/owner_kanban.png) | ![Admin dashboard](docs/screenshots/pg/admin_dashboard.png) |
 | The restaurant's order board | Admin dashboard, fed by SQL views |
 
-Video of the MySQL version (same features, older design):
+Video of the MySQL version (same features; recorded before both versions got this design):
 
 https://github.com/user-attachments/assets/b64d549b-334e-4f82-af34-447d5a20e09f
 
