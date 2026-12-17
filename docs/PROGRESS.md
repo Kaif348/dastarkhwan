@@ -1,6 +1,35 @@
 # Progress
 
-_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D31)._
+## Frontend sync (2026-12-18)
+
+The MySQL version now has the same frontend as the PostgreSQL version: same photos, cards, pages and texts.
+Server, database, data and models were not changed. Details: [DECISIONS.md](DECISIONS.md) (D37–D39).
+
+**What changed**
+- `client/`: everything from the `postgres` branch, incl. food photos, photo mapping and footer credit; plus [CREDITS.md](CREDITS.md)
+- README updated, new screenshots from the MySQL version, `LICENSE` (MIT) added
+- `render_check.py`: one page is now loaded in real time (D38)
+
+| Test (local MySQL) | Result |
+|---|---|
+| `npm install` and build | OK |
+| API smoke test | [110/110](api_smoke_output.txt) |
+| E2E: order → accept + rider → preparing → ready → picked up → delivered → review | [32/32](e2e_output.txt) |
+| Pages in Chrome | [15/15](ui_render_check.txt) |
+| `place_order` / triggers / roles | [20/20](place_order_test_output.txt) / [51/51](triggers_test_output.txt) / [16/16](roles_test_output.txt) |
+| Concurrency, two sessions | [2/2](concurrency_demo_output.txt) |
+
+**Known issues**
+- The admin charts fall to almost zero after 24 Nov: the synthetic data ends there, and this database has a few later
+  test orders. `python rebuild_all.py` gives clean charts again, but deletes those orders.
+- The GitHub repository looks private: its links (and the README video) give 404 when not logged in. All linked paths exist on `origin/postgres`.
+- `db/benchmark.py` still writes its older wording ("about 8× to over 100×") into `performance.md` when it is run again; `db/` was off limits here.
+
+**Roll back:** `git checkout pre-frontend-sync` shows the old state; `git checkout pre-frontend-sync -- client` restores only the old frontend.
+
+---
+
+_Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.md](DECISIONS.md) (D1–D39)._
 
 ## Done (all slices A–H)
 | Slice | Result | Evidence |
@@ -13,7 +42,7 @@ _Brief: [PROJECT_BRIEF.md](PROJECT_BRIEF.md). Every judgement call: [DECISIONS.m
 | E (S7) | 8 views, 4 roles, 12 demo queries, admin API + Recharts dashboard + promos | roles **16/16**: [roles_test_output.txt](roles_test_output.txt); [queries_output.txt](queries_output.txt) |
 | F (S8) | apriori "people also ordered" | **5,879 rules**: [fbt_output.txt](fbt_output.txt) |
 | G (S9) | ETA model + FastAPI | GBR **MAE 4.42 min** vs formula 7.14: [ml_results.md](ml_results.md) |
-| H (S10) | performance, normalization, ER, viva notes, README | Q4 **>100× faster** with indexes (~134× last run): [performance.md](performance.md) |
+| H (S10) | performance, normalization, ER, viva notes, README | Q4 **134× faster** with indexes: [performance.md](performance.md) |
 | change (D36) | **Frontend redesign** (UI only): theme (terracotta/saffron/cream, Poppins + Inter), restaurant cards with generated covers, menu with steppers + sticky cart / phone bottom bar, two-column checkout with inline add-address (`POST /api/addresses`, additive), icon timeline + ETA countdown, owner kanban, rider big-button cards, admin KPI icons; skeletons, empty states, favicon | build OK; smoke **110/110**; E2E 32/32; render **15/15**; 21 screenshots (desktop + phone) in [screenshots/](screenshots/) |
 | change (D35) | App renamed **Dastarkhwan** ("Food delivery, served smart"): navbar, login logo + tagline, per-page tab titles, README, package names; DB stays `food_delivery` | render 14/14 (name + tab title checked on every page) |
 | fix (D34) | Prices: shared `formatRs()` + `<PriceRow>` (label left, amount right) on every page; root cause was MUI 9 ignoring `justifyContent`/`alignItems`/`flexWrap` props (moved to `sx`) and old TextField props (now `slotProps`) | render 14/14 incl. "no label glued to a price"; screenshots of all 14 pages in [screenshots/](screenshots/) |

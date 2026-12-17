@@ -4,6 +4,7 @@ import { AppBar, Avatar, Badge, Box, Button, Container, Divider, Drawer, IconBut
          ListItemText, Menu, MenuItem, Toolbar, Typography } from '@mui/material';
 import MenuRounded from '@mui/icons-material/MenuRounded';
 import ShoppingBagOutlined from '@mui/icons-material/ShoppingBagOutlined';
+import ExploreOffRounded from '@mui/icons-material/ExploreOffRounded';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { APP_NAME, TAGLINE } from './brand';
 import { useAuth, HOME_FOR_ROLE } from './auth';
@@ -75,7 +76,7 @@ function TopBar() {
                 </Avatar>
                 <Box sx={{ display: { xs: 'none', sm: 'block' }, textAlign: 'left', lineHeight: 1.1 }}>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>{user.email}</Typography>
-                  <Typography variant="caption" color="text.secondary">{ROLE_LABEL[user.role]}</Typography>
+                  <Typography variant="caption" color="textSecondary">{ROLE_LABEL[user.role]}</Typography>
                 </Box>
               </Button>
               <Menu anchorEl={menuEl} open={Boolean(menuEl)} onClose={() => setMenuEl(null)}>
@@ -95,7 +96,7 @@ function TopBar() {
       <Drawer open={drawer} onClose={() => setDrawer(false)}>
         <Box sx={{ width: 270, p: 2 }}>
           <Logo />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{TAGLINE}</Typography>
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>{TAGLINE}</Typography>
           <Divider sx={{ my: 2 }} />
           <List>
             {links.map(([label, to]) => (
@@ -121,10 +122,13 @@ function Footer() {
   return (
     <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', mt: 6, py: 3 }}>
       <Container maxWidth="lg" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between' }}>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           <b>{APP_NAME}</b> · {TAGLINE}
         </Typography>{' '}
-        <Typography variant="body2" color="text.secondary">Islamabad &amp; Rawalpindi · demo with synthetic data</Typography>
+        <Typography variant="body2" color="textSecondary">Islamabad &amp; Rawalpindi · demo with synthetic data</Typography>
+        <Typography variant="caption" color="textSecondary" sx={{ width: '100%' }}>
+          Food photos by Wikimedia Commons contributors (CC0 and CC BY). <a href="/photo-credits.html">Photo credits</a>
+        </Typography>
       </Container>
     </Box>
   );
@@ -173,7 +177,7 @@ export default function App() {
           <Route path="/rider" element={only(['rider'], <RiderJobs />)} />
           <Route path="/admin" element={only(['admin'], <AdminDashboard />)} />
           <Route path="/admin/promos" element={only(['admin'], <AdminPromos />)} />
-          <Route path="*" element={<EmptyState emoji="🧭" title="Page not found" text="That page doesn't exist." actionLabel="Browse restaurants" actionTo="/restaurants" />} />
+          <Route path="*" element={<EmptyState icon={ExploreOffRounded} title="Page not found" text="That page doesn't exist." actionLabel="Browse restaurants" actionTo="/restaurants" />} />
         </Routes>
       </Container>
       <Footer />

@@ -7,6 +7,7 @@ import AddLocationAltOutlined from '@mui/icons-material/AddLocationAltOutlined';
 import CreditCardRounded from '@mui/icons-material/CreditCardRounded';
 import PhoneIphoneRounded from '@mui/icons-material/PhoneIphoneRounded';
 import PaymentsRounded from '@mui/icons-material/PaymentsRounded';
+import ShoppingBagOutlined from '@mui/icons-material/ShoppingBagOutlined';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { errorText, formatRs } from '../api';
@@ -80,7 +81,7 @@ export default function Checkout() {
   useEffect(() => { setPromo(null); setPromoMsg(''); }, [subtotal]);
 
   if (!cart.lines.length) {
-    return <EmptyState emoji="🛍️" title="Your cart is empty" text="Pick a restaurant and add a few dishes first." actionLabel="Browse restaurants" actionTo="/restaurants" />;
+    return <EmptyState icon={ShoppingBagOutlined} title="Your cart is empty" text="Pick a restaurant and add a few dishes first." actionLabel="Browse restaurants" actionTo="/restaurants" />;
   }
 
   async function saveAddress(e) {
@@ -133,13 +134,13 @@ export default function Checkout() {
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 380px' }, alignItems: 'start' }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
           <Section step={1} title="Deliver to">
-            {!addrLoaded && <Typography color="text.secondary">Loading your addresses…</Typography>}
+            {!addrLoaded && <Typography color="textSecondary">Loading your addresses…</Typography>}
             <Box sx={{ display: 'grid', gap: 1.5 }}>
               {addresses.map((a) => (
                 <ChoiceCard key={a.address_id} selected={addressId === a.address_id} onClick={() => setAddressId(a.address_id)}>
                   <Box>
                     <Typography sx={{ fontWeight: 600 }}>{a.label}{a.is_default ? ' · default' : ''}</Typography>
-                    <Typography variant="body2" color="text.secondary">{a.line1}, {a.area}</Typography>
+                    <Typography variant="body2" color="textSecondary">{a.line1}, {a.area}</Typography>
                   </Box>
                 </ChoiceCard>
               ))}
@@ -175,7 +176,7 @@ export default function Checkout() {
                   <Box>
                     <Icon color={payment === value ? 'primary' : 'action'} />
                     <Typography sx={{ fontWeight: 600, mt: 0.5 }}>{label}</Typography>
-                    <Typography variant="body2" color="text.secondary">{sub}</Typography>
+                    <Typography variant="body2" color="textSecondary">{sub}</Typography>
                   </Box>
                 </ChoiceCard>
               ))}
@@ -197,7 +198,7 @@ export default function Checkout() {
         {/* order summary */}
         <Paper sx={{ p: 3, position: { md: 'sticky' }, top: 88 }}>
           <Typography variant="h6">Order summary</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{cart.restaurant.name}</Typography>
+          <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>{cart.restaurant.name}</Typography>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             {cart.lines.map((l) => <PriceRow key={l.item_id} label={`${l.qty} × ${l.name}`} amount={l.qty * l.price} />)}
           </Box>
@@ -211,7 +212,7 @@ export default function Checkout() {
           </Box>
           <Divider sx={{ my: 2 }} />
           <PriceRow label="To pay (before delivery)" amount={subtotal - (promo?.discount || 0)} bold sx={{ fontSize: '1.1rem' }} />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
             Delivery fee: Rs 50 + Rs 15 per km, calculated from the distance when you place the order.
           </Typography>
           {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}

@@ -861,19 +861,19 @@ _All skip their logic when `@loading_history = 1`, the session-only bulk-load by
 | Query | Before | After | Speed-up |
 |---|---|---|---|
 | Live board (Q4) | 31.1 ms | 0.23 ms | ~134× |
-| Cancelled last week (Q5) | 37.5 ms | 0.72 ms | ~52× |
-| Orders per hour (Q3) | 35.3 ms | 2.6 ms | ~13× |
-| Restaurant dashboard (Q1) | 0.91 ms | 0.60 ms | 1.5× (the FK index already helped) |
-| Riders (Q7), menu (Q6) | | | 0.9–1.3×, i.e. no real gain (small or unselective) |
+| Cancelled last week (Q5) | 25.2 ms | 0.57 ms | ~44× |
+| Orders per hour (Q3) | 23.8 ms | 1.99 ms | ~12× |
+| Restaurant dashboard (Q1) | 0.62 ms | 0.45 ms | 1.4× (the FK index already helped) |
+| Riders (Q7), menu (Q6) | | | 0.9× and 0.6×, i.e. no gain (small or unselective) |
 
-_Timings vary between runs (other runs gave Q4 27.9 → 0.18 ms and 57.9 → 0.31 ms); the ratios matter, and Q4 is always over 100×._
+_These are the medians of the latest saved run ([benchmark_output.txt](benchmark_output.txt)). Timings vary a little between runs._
 
 **Examiner Q:** *Why didn't the index on `riders.status` help?*
 **A:** **Selectivity.** About 85% of riders are `available`, so the index points to
 almost every row. MySQL then follows about 300 index entries back to the table, which is
 no cheaper than scanning 350 rows directly (the last run was even slightly slower, 0.9×). Indexes pay off when
 a filter keeps a *small fraction* of a *large* table: `status IN (active…)` keeps about 5 of
-100,000 orders, which gives the >100× gain.
+100,000 orders, which gives the 134× gain.
 
 **Examiner Q2:** *Composite index `(restaurant_id, placed_at)`: would `(placed_at, restaurant_id)` work as well?*
 **A:** No. A B-tree index is sorted by its first column, then the second. With
@@ -1173,7 +1173,7 @@ no functional gain.
 one file, `client/src/theme.js` (terracotta primary, saffron accent, cream background, green
 for success, Poppins + Inter). Shared pieces are in `client/src/components/`: `PriceRow`
 (label left, "Rs 1,760" right), `StatusTimeline` (icon timeline), `RestaurantCover`
-(gradient + cuisine emoji instead of photos), and `ui.jsx` (page header, empty state,
+(a food photo since D37; it was a gradient with an emoji), and `ui.jsx` (page header, empty state,
 skeletons, rating, quantity stepper, status chip).
 
 **What did not change:** the database, the business rules and the existing API routes. The one
@@ -1190,3 +1190,16 @@ emulation (`client/tests/mobile_shot.mjs`). A plain small window does not work: 
 widens it to about 500 px and only crops the image. The checks found a real bug: grid columns
 `1fr` cannot shrink below their content, so they became `minmax(0, 1fr)`.
 
+## Change 2026-12-18: same frontend as the PostgreSQL version (D37)
+
+**What:** the MySQL version now uses the frontend of the `postgres` branch, with real food photos
+instead of gradients and emoji. The server, the database and the models did not change.
+
+**Examiner Q:** *The database has no image column. How does each dish get its photo?*
+**A:** In the browser. `client/src/photos.js` looks for keywords in the dish name ("biryani", "garlic
+naan"), and the first match wins. A restaurant's cover comes from its name or cuisine plus its id,
+so it always gets the same photo. `FoodPhoto` shows a letter tile if a file can't be loaded.
+
+**Examiner Q:** *How can one frontend work with two databases?*
+**A:** It only talks to the REST API. Both servers offer the same routes and return the same fields,
+so the client cannot tell which database is behind them.

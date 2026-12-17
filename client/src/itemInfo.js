@@ -1,4 +1,4 @@
-// Short menu descriptions and emojis, generated in the browser from the dish
+// Short menu descriptions, generated in the browser from the dish
 // name (the database has no description column, and the brief keeps the schema
 // as is). The first keyword found in the name wins.
 const DESCRIPTIONS = [
@@ -58,11 +58,9 @@ const CATEGORY_FALLBACK = {
   drink: 'Refreshing and chilled',
   dessert: 'Something sweet to finish',
 };
-const CATEGORY_EMOJI = { main: '🍛', side: '🥗', drink: '🥤', dessert: '🍮' };
 
 export function itemDescription(name, category) {
   const n = String(name).toLowerCase();
   const hit = DESCRIPTIONS.find(([k]) => n.includes(k));
   return hit ? hit[1] : CATEGORY_FALLBACK[category] || '';
 }
-export const categoryEmoji = (category) => CATEGORY_EMOJI[category] || '🍽️';

@@ -36,15 +36,20 @@ SHOTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "do
 WANT_SHOTS = "--screenshots" in sys.argv
 
 
-def render(to, auth=None, cart=None, shot=None, mobile=False):
+def render(to, auth=None, cart=None, shot=None, mobile=False, realtime=False):
     """Returns (visible text, DOM title, glued-label problems). Optionally saves a PNG."""
     q = {"to": to}
     if auth: q.update(token=auth["token"], user=json.dumps(auth["user"]))
     if cart: q["cart"] = json.dumps(cart)
     url = BASE + "/_seed.html?" + urllib.parse.urlencode(q)
     flags = ["--headless=new", "--disable-gpu", "--virtual-time-budget=6000", "--hide-scrollbars"]
-    out = subprocess.run([CHROME, *flags, f"--user-data-dir={tempfile.mkdtemp()}", "--dump-dom", url],
-                         capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace").stdout
+    if realtime:   # see page_dom.mjs
+        cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "page_dom.mjs"), url]
+        if shot: cmd.append(os.path.join(SHOTS, shot))
+        shot = None
+    else:
+        cmd = [CHROME, *flags, f"--user-data-dir={tempfile.mkdtemp()}", "--dump-dom", url]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace").stdout
     if shot:
         os.makedirs(SHOTS, exist_ok=True)
         subprocess.run([CHROME, *flags, f"--user-data-dir={tempfile.mkdtemp()}", "--window-size=1440,1000",
@@ -95,7 +100,7 @@ pages = [
 ok_all = True
 for name, to, auth, c, expect in pages:
     shot = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") + ".png" if WANT_SHOTS else None
-    t, title, glued = render(to, auth, c, shot, mobile=name in MOBILE)
+    t, title, glued = render(to, auth, c, shot, mobile=name in MOBILE, realtime="stale token" in name)
     missing = [e for e in expect + ["Dastarkhwan"] if e not in t]   # navbar name on every page
     if "Dastarkhwan" not in title:
         missing.append(f"tab title {title!r}")

@@ -43,8 +43,8 @@ https://github.com/user-attachments/assets/13881f3f-6350-47ab-8ef2-3a6e20159594
 
 ## Two versions, one design
 
-Both versions have the same conceptual and logical design, features and API. Only the physical layer differs: data
-types, stored code, locking and hosting.
+Both versions have the same conceptual and logical design, features, API and frontend. Only the physical layer differs:
+data types, stored code, locking and hosting.
 
 | | MySQL version | PostgreSQL version |
 |---|---|---|
@@ -53,7 +53,7 @@ types, stored code, locking and hosting.
 | **Hosting** | your computer | Neon (database) + Vercel (app and API) |
 | **How to run** | [install MySQL, then one build command](#a-mysql-version-on-windows) | [open the live demo](https://dastarkhwan-theta.vercel.app), or [run it locally](#b-postgresql-version-locally) |
 | **Best for** | local use and the viva: the original DBMS course project | the live demo |
-| **Look** | generated covers with emoji | real food photos |
+| **Look** | real food photos | the same frontend, page for page |
 
 ## Features
 
@@ -68,7 +68,7 @@ Payments are simulated. No real money moves.
 
 ## Screenshots
 
-The PostgreSQL version, with the same design as the live demo:
+Taken from the MySQL version running locally. The live PostgreSQL version looks identical.
 
 | | |
 |---|---|
@@ -384,5 +384,5 @@ More to read: [viva notes](docs/viva_notes.md) · [design decisions](docs/DECISI
 
 ### Credits and license
 
-- **Photos:** Wikimedia Commons, CC0 and CC BY. [Every photo with its author](https://github.com/Kaif348/dastarkhwan/blob/postgres/docs/CREDITS.md).
-- **License:** [MIT](https://opensource.org/license/mit).
+- **Photos:** Wikimedia Commons, CC0 and CC BY. [Every photo with its author](docs/CREDITS.md).
+- **License:** [MIT](LICENSE). The photos keep their own licenses.

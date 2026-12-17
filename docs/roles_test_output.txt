@@ -23,7 +23,7 @@ assignment mode: ROLES (GRANT role TO user)
    grant: GRANT SELECT ON food_delivery.v_restaurant_menu TO fd_owner@localhost
    grant: GRANT EXECUTE ON PROCEDURE food_delivery.assign_rider TO fd_owner@localhost
    grant: GRANT owner_role@% TO fd_owner@localhost
-   PASS  expect allow | live orders view                                 -> allowed (0 row(s))
+   PASS  expect allow | live orders view                                 -> allowed (2 row(s))
    PASS  expect allow | read allowed order columns                       -> allowed (1 row(s))
    PASS  expect deny  | change an order total (column not granted)       -> DENIED 1143 column access denied
    PASS  expect deny  | read payments                                    -> DENIED 1142 table access denied
@@ -34,7 +34,7 @@ assignment mode: ROLES (GRANT role TO user)
    grant: GRANT SELECT (rider_id, status), UPDATE (lat, lng) ON food_delivery.riders TO fd_rider@localhost
    grant: GRANT SELECT ON food_delivery.v_active_orders TO fd_rider@localhost
    grant: GRANT rider_role@% TO fd_rider@localhost
-   PASS  expect allow | live orders view                                 -> allowed (0 row(s))
+   PASS  expect allow | live orders view                                 -> allowed (2 row(s))
    PASS  expect allow | update own location columns                      -> allowed (0 row(s))
    PASS  expect deny  | read the menu table                              -> DENIED 1142 table access denied
    PASS  expect deny  | change rider status column (not granted)         -> DENIED 1143 column access denied

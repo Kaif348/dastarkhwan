@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, Chip, Paper, Snackbar, Typography } from '@mui/material';
 import StorefrontRounded from '@mui/icons-material/StorefrontRounded';
+import DeliveryDiningRounded from '@mui/icons-material/DeliveryDiningRounded';
 import HomeRounded from '@mui/icons-material/HomeRounded';
 import api, { dateTime, errorText, STATUS_LABEL } from '../../api';
 import PriceRow from '../../components/PriceRow';
@@ -13,9 +14,9 @@ function Stop({ icon, label, title, sub }) {
     <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
       <Box sx={{ width: 36, height: 36, borderRadius: '10px', bgcolor: 'background.default', display: 'grid', placeItems: 'center', color: 'primary.main', flexShrink: 0 }}>{icon}</Box>
       <Box>
-        <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.2 }}>{label}</Typography>
+        <Typography variant="overline" color="textSecondary" sx={{ lineHeight: 1.2 }}>{label}</Typography>
         <Typography sx={{ fontWeight: 600 }}>{title}</Typography>
-        <Typography variant="body2" color="text.secondary">{sub}</Typography>
+        <Typography variant="body2" color="textSecondary">{sub}</Typography>
       </Box>
     </Box>
   );
@@ -53,7 +54,7 @@ export default function RiderJobs() {
         actions={<Chip label={busy ? 'On a delivery' : 'Available'} color={busy ? 'warning' : 'success'} sx={{ fontWeight: 700 }} />} />
 
       {data.active.length === 0 ? (
-        <EmptyState emoji="🛵" title="No active jobs" text="Stay nearby. A new delivery will show up here as soon as a restaurant accepts an order." sx={{ mb: 3 }} />
+        <EmptyState icon={DeliveryDiningRounded} title="No active jobs" text="Stay nearby. A new delivery will show up here as soon as a restaurant accepts an order." sx={{ mb: 3 }} />
       ) : (
         <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, 1fr)' }, mb: 4 }}>
           {data.active.map((j) => (
@@ -75,7 +76,7 @@ export default function RiderJobs() {
                   sx={{ py: 1.75, fontSize: '1.05rem' }}>Delivered</Button>
               </Box>
               {['accepted', 'preparing'].includes(j.status) && (
-                <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>The food is not ready yet. Head to the restaurant.</Typography>
+                <Typography variant="body2" color="textSecondary" sx={{ textAlign: 'center' }}>The food is not ready yet. Head to the restaurant.</Typography>
               )}
             </Card>
           ))}
@@ -84,13 +85,13 @@ export default function RiderJobs() {
 
       <Typography variant="h6" sx={{ mb: 1.5 }}>Recent</Typography>
       <Paper>
-        {data.recent.length === 0 && <Typography color="text.secondary" sx={{ p: 2 }}>No deliveries yet.</Typography>}
+        {data.recent.length === 0 && <Typography color="textSecondary" sx={{ p: 2 }}>No deliveries yet.</Typography>}
         {data.recent.map((j, i) => (
           <Box key={j.order_id} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr auto', sm: '90px 1fr 170px auto' }, gap: 1.5, alignItems: 'center',
                                       px: 2, py: 1.25, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
             <Typography sx={{ fontWeight: 600, display: { xs: 'none', sm: 'block' } }}>#{j.order_id}</Typography>
             <Typography noWrap>{j.restaurant_name}</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>{dateTime(j.placed_at)}</Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ display: { xs: 'none', sm: 'block' } }}>{dateTime(j.placed_at)}</Typography>
             <StatusChip status={j.status} />
           </Box>
         ))}

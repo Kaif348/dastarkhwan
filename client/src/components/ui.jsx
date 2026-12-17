@@ -4,6 +4,7 @@ import { Box, Button, Chip, IconButton, Paper, Skeleton, Stack, Typography } fro
 import AddRounded from '@mui/icons-material/AddRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import StarRounded from '@mui/icons-material/StarRounded';
+import RestaurantRounded from '@mui/icons-material/RestaurantRounded';
 import { Link } from 'react-router-dom';
 import { STATUS_LABEL } from '../api';
 
@@ -13,20 +14,22 @@ export function PageHeader({ title, subtitle, actions, sx }) {
     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2, mb: 3, ...sx }}>
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="h4" component="h1">{title}</Typography>
-        {subtitle && <Typography color="text.secondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>}
+        {subtitle && <Typography color="textSecondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>}
       </Box>
       {actions && <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>{actions}</Box>}
     </Box>
   );
 }
 
-// Friendly "nothing here" panel.
-export function EmptyState({ emoji = '🍽️', title, text, actionLabel, actionTo, onAction, sx }) {
+// Friendly "nothing here" panel. icon = a MUI icon component.
+export function EmptyState({ icon: Icon = RestaurantRounded, title, text, actionLabel, actionTo, onAction, sx }) {
   return (
     <Paper sx={{ p: { xs: 4, sm: 6 }, textAlign: 'center', ...sx }}>
-      <Box sx={{ fontSize: 48, lineHeight: 1, mb: 1.5 }} aria-hidden>{emoji}</Box>
+      <Box aria-hidden sx={{ width: 64, height: 64, borderRadius: '50%', mx: 'auto', mb: 2, display: 'grid', placeItems: 'center', bgcolor: 'rgba(194,73,29,.1)', color: 'primary.main' }}>
+        <Icon sx={{ fontSize: 32 }} />
+      </Box>
       <Typography variant="h6">{title}</Typography>
-      {text && <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 420, mx: 'auto' }}>{text}</Typography>}
+      {text && <Typography color="textSecondary" sx={{ mt: 0.5, maxWidth: 420, mx: 'auto' }}>{text}</Typography>}
       {actionLabel && (
         <Button variant="contained" sx={{ mt: 2.5 }} {...(actionTo ? { component: Link, to: actionTo } : { onClick: onAction })}>
           {actionLabel}
@@ -37,7 +40,7 @@ export function EmptyState({ emoji = '🍽️', title, text, actionLabel, action
 }
 
 // Loading placeholders
-export function CardGridSkeleton({ count = 8, height = 230, min = 260 }) {
+export function CardGridSkeleton({ count = 8, height = 330, min = 260 }) {
   return (
     <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))` }}>
       {Array.from({ length: count }, (_, i) => <Skeleton key={i} variant="rounded" height={height} sx={{ borderRadius: '20px' }} />)}
@@ -61,14 +64,14 @@ export function PageSkeleton() {
   );
 }
 
-// ★ 4.5 (1,234)
+// star 4.5 (1,234)
 export function RatingBadge({ value, count, size = 'small' }) {
-  if (!value) return <Typography variant="body2" color="text.secondary">New</Typography>;
+  if (!value) return <Typography variant="body2" color="textSecondary">New</Typography>;
   return (
     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4 }}>
       <StarRounded sx={{ color: 'secondary.main', fontSize: size === 'small' ? 18 : 22 }} />
       <Typography variant="body2" sx={{ fontWeight: 600 }}>{Number(value).toFixed(1)}</Typography>
-      {count != null && <Typography variant="body2" color="text.secondary">({Number(count).toLocaleString('en-PK')})</Typography>}
+      {count != null && <Typography variant="body2" color="textSecondary">({Number(count).toLocaleString('en-PK')})</Typography>}
     </Box>
   );
 }

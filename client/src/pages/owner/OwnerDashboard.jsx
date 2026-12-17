@@ -3,6 +3,7 @@
 // orders appear without a refresh. "Show finished" lists today's done orders.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Card, Chip, FormControlLabel, Paper, Snackbar, Switch, Typography } from '@mui/material';
+import DeliveryDiningRounded from '@mui/icons-material/DeliveryDiningRounded';
 import { Link } from 'react-router-dom';
 import api, { dateTime, errorText, formatRs, STATUS_LABEL } from '../../api';
 import { ListSkeleton, PageHeader, StatusChip } from '../../components/ui';
@@ -27,16 +28,16 @@ function OrderCard({ o, act }) {
     <Card sx={{ p: 1.75, display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
         <Typography component={Link} to={`/orders/${o.order_id}`} sx={{ fontWeight: 700, color: 'text.primary' }}>#{o.order_id}</Typography>{' '}
-        <Typography variant="body2" color="text.secondary">{dateTime(o.placed_at).split(', ')[1]}</Typography>
+        <Typography variant="body2" color="textSecondary">{dateTime(o.placed_at).split(', ')[1]}</Typography>
       </Box>
       <Typography variant="body2">{o.items_summary}</Typography>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
-        <Typography variant="body2" color="text.secondary">{o.customer_name} · {o.address_area}</Typography>{' '}
+        <Typography variant="body2" color="textSecondary">{o.customer_name} · <span style={{ whiteSpace: 'nowrap' }}>{o.address_area}</span></Typography>{' '}
         <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatRs(o.total)}</Typography>
       </Box>
       {o.status !== 'placed' && (
-        <Typography variant="caption" color="text.secondary">
-          🛵 {o.rider_name || 'waiting for a free rider'}{o.status === 'picked_up' ? ' · on the way' : ''}
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <DeliveryDiningRounded sx={{ fontSize: 16 }} aria-hidden /> {o.rider_name || 'waiting for a free rider'}{o.status === 'picked_up' ? ' · on the way' : ''}
         </Typography>
       )}
       {ACTIONS[o.status] ? (
@@ -103,7 +104,7 @@ export default function OwnerDashboard() {
               </Box>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                 {items.map((o) => <OrderCard key={o.order_id} o={o} act={act} />)}
-                {items.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ px: 0.5, py: 2, textAlign: 'center' }}>Nothing here</Typography>}
+                {items.length === 0 && <Typography variant="body2" color="textSecondary" sx={{ px: 0.5, py: 2, textAlign: 'center' }}>Nothing here</Typography>}
               </Box>
             </Paper>
           );
@@ -116,7 +117,7 @@ export default function OwnerDashboard() {
           {finished.slice(0, 30).map((o) => (
             <Box key={o.order_id} sx={{ display: 'flex', gap: 2, alignItems: 'center', py: 1, borderTop: 1, borderColor: 'divider' }}>
               <Typography component={Link} to={`/orders/${o.order_id}`} sx={{ width: 80, fontWeight: 600, color: 'text.primary' }}>#{o.order_id}</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ width: 140 }}>{dateTime(o.placed_at)}</Typography>
+              <Typography variant="body2" color="textSecondary" sx={{ width: 140 }}>{dateTime(o.placed_at)}</Typography>
               <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>{o.items_summary}</Typography>
               <StatusChip status={o.status} />
               <Typography sx={{ width: 100, textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatRs(o.total)}</Typography>
