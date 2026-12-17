@@ -4,7 +4,7 @@
 PostgreSQL database. Customers order, restaurants cook, riders deliver, and the delivery time is predicted by a
 model that runs inside the database.
 
-**Live demo:** `https://dastarkhwan-theta.vercel.app
+**Live demo:** https://dastarkhwan-theta.vercel.app
 
 | Role | E-mail | Password |
 |---|---|---|
